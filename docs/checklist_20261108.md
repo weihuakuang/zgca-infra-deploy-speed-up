@@ -171,7 +171,8 @@
 
 ### P1 · 半天
 
-- ☐ 32K 长上下文压力：单条 8K/16K/32K 并发扫描，观察 preemption/驱逐与恢复代价
+- ✅ 32K 长上下文压力：16×28.7K（458.7K token > 367.8K 池）全部成功、0 抢占，准入排队吸收；吞吐 357 tok/s（短对话 1/5）。见 [exp_20261108_long_context.md](exp_20261108_long_context.md)
+- ☐ 触发真实 KV 驱逐：更长输出（512/1024）、持续会话、或调低 `gpu-memory-utilization`
 - ☐ 1 万条合成 trace（open 模式）→ handoff 偏差 P99 ≤1ms（接口自测 #2）
 - ☐ 插桩开销 A/B：给 runner 加 `--no-instrument`，同 trace 3 次对比时延与内存（自测 #5）
 - ☐ 内容保真 round-trip 100%（自测 #1）
