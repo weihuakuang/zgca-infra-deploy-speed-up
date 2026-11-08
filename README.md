@@ -11,6 +11,7 @@ openevolve 就是让AI这种智能体自动设计优化的时候可以参考上�
 ## 文档索引
 
 - [启动运行方案（LLM · Qwen3-8B · 首周）](docs/run_plan.md) —— 结论、机器分配、D0–D5 步骤、验收标准与风险预案
+- [实验总览（2026-11-08）](docs/experiments_summary_20261108.md) —— 所有实验结果一页汇总（建议先读）
 - [首周基线报告 v1.1](docs/baseline_v1.md) —— 两类负载实测数据、结论、限制与复现命令
 - [实验：冷启动 TTFT + prefix caching 开/关](docs/exp_20261108_prefix_cache.md) —— 多轮工具调用下 15.5× TTFT 收益与冷启动记账口径
 - [实验：参数扫参](docs/exp_20261108_param_sweep.md) —— block-size / batched-tokens / max-num-seqs 三组扫参与基线选择依据
