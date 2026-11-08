@@ -3,7 +3,7 @@
 > 环境：54153 · Qwen3-8B（BF16）· vLLM 0.30.0 · 每配置重启服务后计时
 > 负载：short_chat 1000 条（ShareGPT，ISL p50=739），客户端并发 **C=64**，每次 3 轮取中位数，不预热 trace（`--no-warmup-trace`，先发 8 条 warmup 请求）
 > 方法：`bench/scripts/sweep_params.py`（重启 → 等 `/v1/models` → 跑基线 → 关服务），引擎前缀缓存开启
-> 结果：`results/sweep_20261108/{block,batched,seqs}/`
+> 结果：`results/sweep_20261108/{block,batched,seqs}/`（36 个逐请求 jsonl + 3 份 sweep_summary.json，已拉回仓库）
 
 ## 1. block-size（`--max-num-batched-tokens 8192`、`--max-num-seqs 64` 固定）
 
