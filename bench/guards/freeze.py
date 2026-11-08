@@ -14,6 +14,7 @@ from typing import Dict, List
 # 只读区：评测入口、数据、任务规格、引擎 runtime、策略接口
 FROZEN_PATTERNS: List[str] = [
     "bench/**/*.py",
+    "bench/**/*.sh",
     "bench/configs/**/*",
     "configs/taskspec/**/*",
     "engine/runtime/**/*",

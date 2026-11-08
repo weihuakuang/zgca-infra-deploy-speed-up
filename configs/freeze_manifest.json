@@ -21,6 +21,10 @@
       "sha256": "cfdf59b5ac90ba8a6d3efc5f924d25cd228a21748a85b8b7fed2ef375761de29",
       "bytes": 9084
     },
+    "bench/data/build_tau_bench_traces.py": {
+      "sha256": "b12e2858fa6c99a3777a186b1b1383884f15eb41325672a7b95097d84619d353",
+      "bytes": 11577
+    },
     "bench/data/common.py": {
       "sha256": "f48ff32606cf2bcb41442c4cc449eb880e75f2c469e50b20385f312f1350d9f1",
       "bytes": 8837
@@ -42,8 +46,8 @@
       "bytes": 891
     },
     "bench/guards/freeze.py": {
-      "sha256": "d16f39b427220fad23f7af9fbb2caa12dc16cff99577bb1579e92f82d2665a11",
-      "bytes": 2350
+      "sha256": "34e9b4df650e3b985152510f3cce8e815254f90e814cf6ec55550fa1ec7e8e7c",
+      "bytes": 2371
     },
     "bench/guards/kv_checksum.py": {
       "sha256": "aa07626b624f74a9c06ee52129a618dc45b40e1d12c8ccb7810dcf46f83931cc",
@@ -69,6 +73,10 @@
       "sha256": "407c97051720b01f8696ebc2430b8522b6b72ccab7e0458c35fc477fedc23142",
       "bytes": 2627
     },
+    "bench/scripts/env_54153.sh": {
+      "sha256": "2367ab9b3c0c3617b67697d538414aff155713150a5de00981d3277f825b6f92",
+      "bytes": 1512
+    },
     "bench/scripts/freeze_manifest.py": {
       "sha256": "51020deae76a9004828c6b9a1acfc487d50e3c89f0dd1e63e46e3277961e8267",
       "bytes": 4107
@@ -80,6 +88,10 @@
     "bench/scripts/make_report.py": {
       "sha256": "77cad65a2d3676609346203640caa4e8fcb81a59c2c458e7ca31cf62884f9263",
       "bytes": 9016
+    },
+    "bench/scripts/readycheck.sh": {
+      "sha256": "d6fd84a4fe5e978f84b90e97d5bec8cd7e15eaef17615d280406d773d5fb0f29",
+      "bytes": 1719
     },
     "bench/scripts/run_baseline.py": {
       "sha256": "71a53a5ac3006446f69e7bff193f0af0efdb1e3efe334f5656d7256ab3cfdc12",
@@ -101,6 +113,14 @@
       "sha256": "61b80ae806cda2d13537763f7123f8072ae7da7234e0a25472e6d404e495bf57",
       "bytes": 3890
     },
+    "bench/scripts/serve_agent_tool.sh": {
+      "sha256": "409b1e514777f9c36ddfec6bab9fd2899c2f94525b123d8ef198242feaca7f31",
+      "bytes": 963
+    },
+    "bench/scripts/serve_short_chat.sh": {
+      "sha256": "2c04d5d88cb73b7e1615dde74018f3024c11100096ac2dc2c235156c1bcf75d4",
+      "bytes": 1148
+    },
     "bench/scripts/sweep_params.py": {
       "sha256": "67430b97ab39ecd40973d801b28cf657f46010e6d7d2a5a2c8c46c32ffde30c5",
       "bytes": 7237
@@ -112,6 +132,10 @@
     "data/agent_tool_20x3.jsonl": {
       "sha256": "c58593d3d40d0052e05c0ebca44ac9d2b845d5ea7cc41ada346e3dbe8dce437a",
       "bytes": 1030830
+    },
+    "data/agent_tool_tau_20x3.jsonl": {
+      "sha256": "a55692c2a011cfda325a22a9abed053d8610f9b320760b8813ccbbcdec72234f",
+      "bytes": 519477
     },
     "data/short_chat_1000.jsonl": {
       "sha256": "3e7551d0699d333c1cfdf3218d46265f7943e3f0a0851edc1bfe546b9f13449b",
