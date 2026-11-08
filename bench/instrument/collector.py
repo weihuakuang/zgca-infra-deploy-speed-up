@@ -173,6 +173,7 @@ class ResultBuilder:
                 "ITL均值": extra.get("itl_mean"),
                 "显存均值_GB": mem.get("显存均值"),
                 "引擎": extra.get("engine"),
+                "输出sha256": extra.get("output_sha256"),
                 "备注": extra.get("note", ""),
             },
             instrument_run_id=self.instrument_run_id,

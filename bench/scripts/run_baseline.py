@@ -25,10 +25,17 @@ from typing import Any, Dict, List
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from bench.adapters.http_stream import HttpStreamAdapter, make_client  # noqa: E402
+from bench.adapters.http_urllib import UrllibStreamAdapter  # noqa: E402
 from bench.entry.replay import ReplayConfig, ReplayScheduler  # noqa: E402
 from bench.instrument.collector import GpuSampler, ResultBuilder, scrape_metrics  # noqa: E402
 from bench.records.schema import load_jsonl  # noqa: E402
 from bench.scoring.metrics import median_across, summarize_run  # noqa: E402
+
+
+def make_adapter(args):
+    if args.adapter == "urllib":
+        return UrllibStreamAdapter(args.url, args.model, timeout_s=args.timeout)
+    return HttpStreamAdapter(args.url, args.model, timeout_s=args.timeout)
 
 
 def parse_args() -> argparse.Namespace:
@@ -50,10 +57,12 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--device", type=int, default=0, help="采样哪张卡（-1 表示全部）")
     p.add_argument("--instrument", action=argparse.BooleanOptionalAction, default=True,
                    help="插桩开关；--no-instrument 用于开销 A/B（不采样、不构造结果、不写 jsonl）")
+    p.add_argument("--adapter", choices=["httpx", "urllib"], default="httpx",
+                   help="传输实现：httpx（默认）或 stdlib urllib（第二适配器）")
     return p.parse_args()
 
 
-async def warmup(url: str, model: str, n: int) -> None:
+async def warmup(url: str, model: str, n: int, adapter_name: str = "httpx") -> None:
     if n <= 0:
         return
     from bench.records.schema import InputSegment, Arrival, RequestRecord
@@ -65,7 +74,8 @@ async def warmup(url: str, model: str, n: int) -> None:
         arrival=Arrival(ms=0, session="warmup", turn=1),
         output_limit={"最大新token": 16, "停止串": [], "温度": 0, "贪心": True, "截止毫秒": 60000},
     )
-    adapter = HttpStreamAdapter(url, model)
+    adapter = (UrllibStreamAdapter(url, model) if adapter_name == "urllib"
+               else HttpStreamAdapter(url, model))
     client = make_client(60.0, 8)
     try:
         for _ in range(n):
@@ -86,7 +96,7 @@ async def main() -> int:
     loads = {r.load_type for r in requests}
     print(f"[info] trace={args.trace} n={len(requests)} load={loads} mode={args.mode} C={args.concurrency}")
 
-    await warmup(args.url, args.model, args.warmup)
+    await warmup(args.url, args.model, args.warmup, args.adapter)
 
     if args.warmup_trace:
         from bench.instrument.collector import ResultBuilder as _RB
@@ -103,7 +113,7 @@ async def main() -> int:
     run_summaries: List[Dict[str, Any]] = []
     for i in range(args.repeat):
         builder = ResultBuilder(run_id=f"{args.label}-r{i}-{int(time.time())}")
-        adapter = HttpStreamAdapter(args.url, args.model, timeout_s=args.timeout)
+        adapter = make_adapter(args)
         cfg = ReplayConfig(
             mode=args.mode,
             concurrency=args.concurrency,

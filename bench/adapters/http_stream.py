@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from dataclasses import dataclass, field
@@ -26,6 +27,7 @@ class RawOutcome:
     end_ns: int
     chunk_ns: List[int] = field(default_factory=list)  # 每个流式 chunk 到达时刻
     n_tokens: int = 0
+    text: str = ""
     error: str = ""
     error_kind: str = ""  # timeout | oom | http | crash
 
@@ -38,6 +40,10 @@ class RawOutcome:
     @property
     def e2e_ms(self) -> float:
         return (self.end_ns - self.start_ns) / 1e6
+
+    @property
+    def output_sha256(self) -> str:
+        return "sha256:" + hashlib.sha256(self.text.encode("utf-8")).hexdigest()
 
     def itl_ms(self) -> List[float]:
         out = []
@@ -70,6 +76,7 @@ class HttpStreamAdapter:
         first_ns: Optional[int] = None
         chunk_ns: List[int] = []
         n_tokens = 0
+        text_parts: List[str] = []
         ok = False
         error = ""
         error_kind = ""
@@ -105,8 +112,9 @@ class HttpStreamAdapter:
                         if first_ns is None:
                             first_ns = now
                         chunk_ns.append(now)
+                        text_parts.append(delta)
                         if not n_tokens:
-                            n_tokens += 1 if delta else 0
+                            n_tokens += 1
                 ok = True
         except httpx.TimeoutException as e:  # noqa: F841
             error, error_kind = "timeout", "timeout"
@@ -116,7 +124,7 @@ class HttpStreamAdapter:
         if not n_tokens and chunk_ns:
             n_tokens = len(chunk_ns)
         return RawOutcome(req.request_id, ok, start_ns, first_ns, end_ns, chunk_ns, n_tokens,
-                          error, error_kind)
+                          "".join(text_parts), error, error_kind)
 
 
 def make_client(timeout_s: float = 120.0, max_connections: int = 512) -> httpx.AsyncClient:

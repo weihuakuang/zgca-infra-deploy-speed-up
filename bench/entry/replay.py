@@ -208,6 +208,7 @@ class ReplayScheduler:
                         "itl_p99": itl_per_req[o.request_id][1],
                         "itl_mean": (round((o.e2e_ms - (o.ttft_ms or 0.0)) / (o.n_tokens - 1), 2)
                                      if o.n_tokens > 1 else None),
+                        "output_sha256": o.output_sha256 if o.ok else None,
                         "engine": engine,
                         "note": o.error[:200] if o.error else "",
                     },
