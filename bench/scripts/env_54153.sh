@@ -22,6 +22,9 @@ export HF_HUB_OFFLINE=1
 
 # 基线口径：固定贪心、关闭 thinking（写进请求侧，不依赖默认值）
 export ZGCA_ENABLE_THINKING=false
-export VLLM_BATCH_INVARIANT=1   # 参考输出用；跨批一致性诊断用，不影响加速比
+# 注意：VLLM_BATCH_INVARIANT=1 只用于「生成参考输出」的那一次运行！
+# 开启后 vLLM 会走 persistent matmul（确定性 kernel），解码实测慢约 2–3×，
+# 因此绝对不能带进时延/吞吐基线。需要时显式：
+#   VLLM_BATCH_INVARIANT=1 vllm serve ...   (只跑参考输出，不计量)
 
 mkdir -p "$ZGCA_ROOT"/{code,data,results,logs,cache/{vllm,triton,inductor,hf,ms},tmp}

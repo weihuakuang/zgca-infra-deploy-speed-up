@@ -35,12 +35,14 @@
 
 | 场景 | 并发 | 吞吐 | TTFT p50 | E2E p99 | 显存峰值 | 前缀命中 |
 |---|---|---|---|---|---|---|
-| short_chat（ShareGPT 1000 条，ISL p50=739） | 64 | 13.45 req/s · 1,721 tok/s | 0.94 s | 5.47 s | 69.0 GB | 0% |
-| short_chat | 128 | 13.45 req/s · 1,722 tok/s | 5.60 s | 11.24 s | 69.0 GB | 0% |
-| short_chat | 256 | 13.45 req/s · 1,722 tok/s | 14.83 s | 20.81 s | 69.0 GB | 0% |
-| agent_tool（20 会话×3 轮，4K/8K/12K） | 8 | 0.79 req/s · 100.7 tok/s（含工具等待） | 0.12 s | 6.20 s | 68.3 GB | 99.3% |
+| short_chat（ShareGPT 1000 条，ISL p50=739） | 64 | 13.42 req/s · 1,717 tok/s | 0.94 s | 5.48 s | 69.3 GB | 0% |
+| short_chat | 128 | 13.48 req/s · 1,725 tok/s | 5.59 s | 11.19 s | 69.3 GB | 0% |
+| short_chat | 256 | 13.42 req/s · 1,718 tok/s | 14.88 s | 20.90 s | 69.3 GB | 0% |
+| agent_tool（20 会话×3 轮，4K/8K/12K） | 8 | 1.35 req/s · 172.8 tok/s（含工具等待） | 0.059 s | 2.11 s | 69.3 GB | 99.3% |
 
-**一句话结论**：单卡 A100-80G 在 Qwen3-8B + 128 输出 token 下吞吐饱和在 ~1,720 tok/s / 13.4 req/s，并发 64→256 只增加排队（TTFT 0.94s→14.8s）；长上下文 12K 单请求解码比 740 token 慢 ~4 倍；多轮工具调用的精确前缀命中 99.3%，TTFT 由 918ms 降到 119ms。这三条正好给出中间层优化的着力点：同等吞吐下的尾延迟、长上下文 decode、恢复后的前缀复用。
+**一句话结论**：单卡 A100-80G 在 Qwen3-8B + 128 输出 token 下吞吐饱和在 ~1,720 tok/s / 13.4 req/s，并发 64→256 只增加排队（TTFT 0.94s→14.88s）；长上下文 12K 的单请求 ITL 只比 740 token 慢约 20%（11ms→13.3ms）；多轮工具调用的精确前缀命中 99.3%，热缓存 TTFT 仅 58.5ms。中间层优化的着力点因此是"同等吞吐下的尾延迟 + prefill 复用 + 显存容量"，而不是 decode 带宽。
+
+> **v1.1 更正（11-08）**：v1 里 agent_tool 的 0.79 req/s / TTFT 119ms / E2E 6.2s 与"12K 解码慢 4×"是 `VLLM_BATCH_INVARIANT=1` 污染的结果，已作废；short_chat 复现误差 <1%。详见 [baseline_v1.md](baseline_v1.md) §4.7。
 
 ---
 
@@ -176,6 +178,9 @@ CUDA_VISIBLE_DEVICES=0 nohup setsid $VBIN/vllm serve $M \
 - 0.30 的 `vllm serve --help` 改为分组帮助（`--help=all`），旧文档里"把参数贴进 --help 搜"的姿势失效。
 - 权重是 Qwen3-8B 标准版（**不是** `-Instruct` 命名，hf-mirror 上 `Qwen3-8B-Instruct` 404），tokenizer **自带 chat_template**；但默认会输出 `<think>`，基线必须钉 `enable_thinking=false`。
 - GPFS 上权重加载不走 prefetch（日志提示可用 `--safetensors-load-strategy=prefetch`），冷启动 16.6s 加载 + 约 3 分钟编译，属正常。
+- **`VLLM_BATCH_INVARIANT=1` 只能用于生成参考输出**：带进计时服务会把 matmul 换成 persistent kernel，实测单请求 ITL 从 11ms 变成 34ms、吞吐 1,721→1,076 tok/s（11-08 复现时踩过，误以为是机器变慢）。现在 `env_54153.sh` 已移除该 export。
+- 服务器上曾同时有 `code/scripts/`（旧副本）与 `code/bench/scripts/`（新）；只同步其一会出现"改了脚本不生效"。已删除旧目录，统一用 `code/bench/scripts/`。
+- 同机其他项目的 **keep-alive 占位程序**（如 `llm_benchmark/idle_gpu.py` 的无限 matmul）会占 GPU0 算力：实测 20 请求 C=8 从 1.5 rps 掉到 0.82 rps。测量前先 `nvidia-smi` + `pgrep -af idle_gpu` 检查，并确认没有 `watchdog/driver` 会自动重启它。
 
 ### D1（11/7，✅ 已完成）仓库骨架 + 统一数据
 
@@ -224,6 +229,8 @@ CUDA_VISIBLE_DEVICES=0 nohup setsid $VBIN/vllm serve $M \
 
 **验收**（已达成）：short_chat 3 并发档 × 3 次、agent_tool 8 并发 × 3 次，全部 0 失败；结果在服务器 `results/` 与仓库 `results/server_54153/`。说明：agent_tool 实测用的是"8 并发 × 20 会话"而不是"3 种工具等待各一遍"（工具等待已由 trace 决定 2/4/8s，无需分档）。
 
+> **11-08 复测更正**：short_chat 复现误差 <1%；agent_tool 因去掉误带的 `VLLM_BATCH_INVARIANT=1`，真实性能约为 v1 的 2×（1.35 req/s、TTFT 58.5ms、E2E p99 2.11s）。v1 报告已更新为 v1.1，见 [baseline_v1.md](baseline_v1.md) §4.7。
+
 ### D5（11/7，✅ 已完成）基线报告 + 冻结
 
 1. 出报告：两张主表（short_chat / agent_tool）+ 显存-并发曲线 + 与"起点代码"的对照口径说明。
@@ -231,7 +238,7 @@ CUDA_VISIBLE_DEVICES=0 nohup setsid $VBIN/vllm serve $M \
 3. 汇报物料：一页背景 + 两张表 + 三条结论 + 下周计划（29139 双卡/LMCache）。
 4. **明确不做的**：不在本周声称任何"优于 Codex"结论（计划要求正式对比阶段才做统计检验）。
 
-**验收**（已达成）：[baseline_v1.md](baseline_v1.md) 含两张主表 + 结论/限制/下一步；`manifest_20261107.json` 记录 vLLM 0.30.0、torch 2.13.0、GPU、16 个模型文件 sha256、5 个数据文件 sha256、14 个代码文件 sha256 与两条服务命令行。
+**验收**（已达成）：[baseline_v1.md](baseline_v1.md)（v1.1）含两张主表 + 结论/限制/下一步；`results/server_54153/manifest_20261107.json` 与 `manifest_20261108.json` 记录 vLLM 0.30.0、torch 2.13.0、GPU、16 个模型文件 sha256、5 个数据文件 sha256、代码文件 sha256 与两条服务命令行。
 
 ---
 

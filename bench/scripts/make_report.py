@@ -87,6 +87,7 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--manifest", default="")
     ap.add_argument("--notes", default="", help="追加的解读/结论 Markdown 文件")
+    ap.add_argument("--date", default="", help="报告日期（默认今天）")
     args = ap.parse_args()
     res = Path(args.results)
 
@@ -109,8 +110,11 @@ def main() -> int:
         agent.append(d)
 
     lines: List[str] = []
-    lines.append("# Qwen3-8B 部署中间层基准：首周基线报告（v1）\n")
-    lines.append("> 生成时间：2026-11-07 · 引擎 vLLM 0.30.0+cu129 · 权重 Qwen3-8B（ModelScope）· 硬件 1×A100-SXM4-80GB/服务")
+    import datetime
+
+    date = args.date or datetime.date.today().isoformat()
+    lines.append("# Qwen3-8B 部署中间层基准：首周基线报告（v1.1）\n")
+    lines.append(f"> 生成时间：{date} · 引擎 vLLM 0.30.0+cu129 · 权重 Qwen3-8B（ModelScope）· 硬件 1×A100-SXM4-80GB/服务")
     lines.append("> 方法：统一请求 JSONL → 固定并发/会话链回放 → vLLM HTTP 流式 → 只读插桩 → 统一结果 JSON；每档 3 次取中位数。")
     lines.append("> 口径：贪心解码、temperature=0、ignore_eos=True（固定 128 输出 token）；`完成_ms` 含 decode；`首token_ms` 为 TTFT。\n")
 
