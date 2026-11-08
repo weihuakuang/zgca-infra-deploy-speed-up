@@ -15,6 +15,7 @@ openevolve 就是让AI这种智能体自动设计优化的时候可以参考上�
 - [实验：冷启动 TTFT + prefix caching 开/关](docs/exp_20261108_prefix_cache.md) —— 多轮工具调用下 15.5× TTFT 收益与冷启动记账口径
 - [实验：参数扫参](docs/exp_20261108_param_sweep.md) —— block-size / batched-tokens / max-num-seqs 三组扫参与基线选择依据
 - [实验：长上下文 KV 压力](docs/exp_20261108_long_context.md) —— 16×28.7K 超池场景、无抢占、准入排队与 prefill 瓶颈
+- [接口自测记录](docs/selftest_20261108_interfaces.md) —— 内容保真 / 1 万条时序 / 故障注入 / 可复现性
 - [任务 Checklist 与进度](docs/checklist_20261108.md) —— 文档任务逐条对照、现有实验结果、下一步优先级
 - [服务器环境盘点](docs/server_inventory.md) —— 三台可达 GPU 机、权重位置、环境差距清单
 - [基线配置与前期资料](docs/prior_art.md) —— 两套可直接复制的启动命令、参数表、LMCache / OpenEvolve
