@@ -20,6 +20,7 @@ import os
 import resource
 import sys
 import time
+from pathlib import Path
 from typing import Any, Dict, List
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -59,6 +60,9 @@ def parse_args() -> argparse.Namespace:
                    help="插桩开关；--no-instrument 用于开销 A/B（不采样、不构造结果、不写 jsonl）")
     p.add_argument("--adapter", choices=["httpx", "urllib"], default="httpx",
                    help="传输实现：httpx（默认）或 stdlib urllib（第二适配器）")
+    p.add_argument("--freeze-manifest", default="",
+                   help="冻结清单路径；提供时启动前校验只读区，失败则拒绝运行")
+    p.add_argument("--freeze-root", default=".", help="冻结校验的仓库根目录")
     return p.parse_args()
 
 
@@ -86,6 +90,17 @@ async def warmup(url: str, model: str, n: int, adapter_name: str = "httpx") -> N
 
 async def main() -> int:
     args = parse_args()
+    if args.freeze_manifest:
+        from bench.guards import freeze
+        manifest = freeze.load_manifest(Path(args.freeze_manifest))
+        res = freeze.verify(Path(args.freeze_root), manifest)
+        if any(res.values()):
+            print("[fail] 冻结校验失败，只读区被修改，拒绝运行：", file=sys.stderr)
+            for k, v in res.items():
+                if v:
+                    print(f"  {k}: {v[:5]}", file=sys.stderr)
+            return 2
+        print(f"[ok] 冻结校验通过（{len(manifest.get('files', {}))} 个文件）")
     os.makedirs(args.out_dir, exist_ok=True)
     requests = load_jsonl(args.trace)
     if not requests:

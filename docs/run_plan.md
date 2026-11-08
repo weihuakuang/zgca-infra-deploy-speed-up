@@ -261,7 +261,7 @@ CUDA_VISIBLE_DEVICES=0 nohup setsid $VBIN/vllm serve $M \
 
 ## 6. 目录与写入边界
 
-### 6.1 仓库骨架（D1 落地）
+### 6.1 仓库骨架（D1 落地，11-08 增加 engine/ 起点代码）
 
 ```text
 bench/
@@ -269,7 +269,8 @@ bench/
   data/       # ShareGPT/BurstGPT/τ-bench 转换、预渲染、字节哈希、精确前缀预计算
   entry/      # ReplayScheduler、工具等待注入、依赖 DAG、run_id 与冻结校验
   adapters/   # Adapter ABC + vllm_async + fake（自测）
-  engine/     # 起点代码（vLLM 分支）；唯一可改区 engine/middleware/**
+  engine/     # 起点代码：runtime（只读启动器）+ middleware（唯一可改区）+ configs/engine
+  configs/    # taskspec（只读）+ engine（可改参数）+ freeze_manifest.json
   instrument/ # 只读插桩：ring buffer、采样、ResultBuilder（唯一写时序的地方）
   scoring/    # 无损判定、失败归因、分位数（几何平均留 stub）
   guards/     # freeze_manifest、白名单 diff 校验、故障注入

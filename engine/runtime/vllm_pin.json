@@ -1,0 +1,17 @@
+{
+  "engine": "vllm",
+  "version": "0.30.0+cu129",
+  "model": "Qwen3-8B (ModelScope, bf16)",
+  "model_revision_sha256_config": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+  "fork_plan": {
+    "status": "deferred",
+    "reason": "当前用 config 级扩展点覆盖 5/7 类中间层任务；代码级改动（多级缓存、拷贝重叠、CPU 计算切换）需要固定 commit 的 vLLM 分支",
+    "when": "当某一类优化必须改引擎内部（如 KV block manager、copy engine、scheduler core）时",
+    "how": [
+      "git clone vllm @ tag 与本文件 version 一致，建 branch zgca-deploy-baseline",
+      "只允许改 vllm/v1/core/**、vllm/v1/worker/**、vllm/v1/kv_cache/** 等中间层文件，改动清单写入 configs/engine/fork_whitelist.json",
+      "编译为 wheel / 镜像，engine/runtime/launch.py 增加 engine_bin 指向 fork 的 vllm 可执行文件",
+      "评测入口、统一结果、TaskSpec 不变；只需在 freeze manifest 里登记 fork 的 commit 与 binary sha256"
+    ]
+  }
+}

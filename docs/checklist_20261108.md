@@ -114,7 +114,7 @@
 - ◐ 适配器：HTTP 流式 1 个；fake / LMCache / SGLang 适配器 ☐
 - ◐ 插桩：TTFT/ITL/E2E、显存峰值/均值、引擎 RSS、前缀计数 ✅；搬运字节、碎片率、恢复一致率、CPU 峰值语义 ☐
 - ◐ 失败归因：枚举与映射 ✅；故障注入未做
-- ◐ 冻结与白名单：manifest ✅；运行时 `verify_freeze`、diff 白名单校验 ☐
+- ✅ 冻结与白名单：`freeze.py`（35 文件 sha256）、`whitelist.py`（可改区）、`guard_check.py`、`run_baseline --freeze-manifest`；自测 9/9
 - ◐ 评分：分位数/吞吐/失败计数 ✅；几何平均、配对自助法 ☐
 - ✅ 报告生成、按轮次分析、复现脚本
 
@@ -152,7 +152,7 @@
 - ☐ Codex（统一提示词 + 本方向配置）
 - ☐ Claude Code 补充对照
 - ☐ 自研智能体（诊断/迁移代价估计/策略生成/实验验证/历史记录五模块）
-- ☐ 起点代码（vLLM 分支 + `engine/middleware/**` 白名单）——**结构性缺口**
+- ◐ 起点代码：`engine/`（策略接口 + runtime 启动器 + 配置）+ 冻结/白名单守卫已落地；**vLLM 源码分支按计划推迟**（7 类里 5 类可用参数表达）
 
 ### 2.7 推进安排（§8）
 
@@ -184,7 +184,7 @@
 
 - ☐ vLLM 原生 KV offload（`--kv-offloading-size`）建"下沉/取回"无损基线
 - ☐ 29139 上 LMCache 可行性 + CUDA 后端回退修复
-- ☐ 起点代码：vLLM 分支 + `engine/middleware/**` 白名单 + `freeze_manifest`/diff 校验
+- ✅ 起点代码（策略层）：engine/policy + runtime/launch + 守卫；⏸ vLLM 分支按 fork_plan 推迟
 - ☐ 真实轨迹：τ-bench / SWE-bench Verified 采样替换合成 agent_tool
 - ☐ Llama-3.1-8B-Instruct、Qwen3-30B-A3B（MoE 卸载）接入
 - ☐ 冷启动 TTFT 的 clean 口径固化进报告模板

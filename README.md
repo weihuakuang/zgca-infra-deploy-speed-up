@@ -18,6 +18,7 @@ openevolve 就是让AI这种智能体自动设计优化的时候可以参考上�
 - [接口自测记录](docs/selftest_20261108_interfaces.md) —— 内容保真 / 1 万条时序 / 故障注入 / 可复现性
 - [实验：插桩开销 A/B](docs/exp_20261108_instrument_overhead.md) —— 时延 +0.17%、内存 +19MB（阈值 ≤2% / ≤1GB）
 - [实验：跨适配器一致性](docs/exp_20261108_cross_adapter.md) —— httpx/urllib 两实现、串行逐字节一致、并发批组成漂移
+- [起点代码与守卫](docs/start_code_20261108.md) —— engine/ 可改区边界、冻结/白名单校验、fork 迁移计划
 - [任务 Checklist 与进度](docs/checklist_20261108.md) —— 文档任务逐条对照、现有实验结果、下一步优先级
 - [服务器环境盘点](docs/server_inventory.md) —— 三台可达 GPU 机、权重位置、环境差距清单
 - [基线配置与前期资料](docs/prior_art.md) —— 两套可直接复制的启动命令、参数表、LMCache / OpenEvolve
