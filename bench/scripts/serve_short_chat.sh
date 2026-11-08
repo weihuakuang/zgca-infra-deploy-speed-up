@@ -6,6 +6,8 @@ source "$(dirname "$0")/env_54153.sh"
 
 PORT="${1:-8000}"
 GPU="${2:-0}"
+shift 2 2>/dev/null || true
+EXTRA=("$@")  # 例如 "--no-enable-prefix-caching"
 LOG="$ZGCA_ROOT/results/serve_short_chat_${PORT}.log"
 
 if curl -sS -m 2 "http://127.0.0.1:${PORT}/v1/models" >/dev/null 2>&1; then
@@ -20,7 +22,7 @@ CUDA_VISIBLE_DEVICES="$GPU" nohup setsid "$ZGCA_VLLM_BIN/vllm" serve "$ZGCA_MODE
   --max-model-len 8192 --max-num-seqs 64 --max-num-batched-tokens 8192 \
   --block-size 16 --gpu-memory-utilization 0.85 \
   --enable-prefix-caching --enable-chunked-prefill \
-  > "$LOG" 2>&1 &
+  "${EXTRA[@]}" > "$LOG" 2>&1 &
 
 echo "[info] vLLM 启动中 pid=$! log=$LOG"
 echo "[info] 就绪检查：bash bench/scripts/readycheck.sh ${PORT}"

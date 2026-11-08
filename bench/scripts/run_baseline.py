@@ -43,8 +43,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out-dir", default="results")
     p.add_argument("--engine", default="vLLM 0.30.0+cu129")
     p.add_argument("--warmup", type=int, default=8)
-    p.add_argument("--warmup-trace", action="store_true", default=True,
-                   help="正式计时前把整条 trace 先跑一遍（预热 prefix cache / 图）")
+    p.add_argument("--warmup-trace", action=argparse.BooleanOptionalAction, default=True,
+                   help="正式计时前把整条 trace 先跑一遍（预热 prefix cache / 图）；--no-warmup-trace 关闭")
     p.add_argument("--arrival-scale", type=float, default=1.0)
     p.add_argument("--device", type=int, default=0, help="采样哪张卡（-1 表示全部）")
     return p.parse_args()

@@ -42,6 +42,8 @@
 
 **一句话结论**：单卡 A100-80G 在 Qwen3-8B + 128 输出 token 下吞吐饱和在 ~1,720 tok/s / 13.4 req/s，并发 64→256 只增加排队（TTFT 0.94s→14.88s）；长上下文 12K 的单请求 ITL 只比 740 token 慢约 20%（11ms→13.3ms）；多轮工具调用的精确前缀命中 99.3%，热缓存 TTFT 仅 58.5ms。中间层优化的着力点因此是"同等吞吐下的尾延迟 + prefill 复用 + 显存容量"，而不是 decode 带宽。
 
+> **11-08 补测**：冷启动 TTFT（首跑 716.6ms vs 热稳态 59.3ms）与 prefix caching 开/关对照（TTFT 15.5×、E2E p99 3×、吞吐 +50%）已完成，见 [exp_20261108_prefix_cache.md](exp_20261108_prefix_cache.md)。
+>
 > **v1.1 更正（11-08）**：v1 里 agent_tool 的 0.79 req/s / TTFT 119ms / E2E 6.2s 与"12K 解码慢 4×"是 `VLLM_BATCH_INVARIANT=1` 污染的结果，已作废；short_chat 复现误差 <1%。详见 [baseline_v1.md](baseline_v1.md) §4.7。
 
 ---

@@ -11,7 +11,8 @@ openevolve 就是让AI这种智能体自动设计优化的时候可以参考上�
 ## 文档索引
 
 - [启动运行方案（LLM · Qwen3-8B · 首周）](docs/run_plan.md) —— 结论、机器分配、D0–D5 步骤、验收标准与风险预案
-- [首周基线报告 v1](docs/baseline_v1.md) —— 两类负载实测数据、结论、限制与复现命令
+- [首周基线报告 v1.1](docs/baseline_v1.md) —— 两类负载实测数据、结论、限制与复现命令
+- [实验：冷启动 TTFT + prefix caching 开/关](docs/exp_20261108_prefix_cache.md) —— 多轮工具调用下 15.5× TTFT 收益与冷启动记账口径
 - [服务器环境盘点](docs/server_inventory.md) —— 三台可达 GPU 机、权重位置、环境差距清单
 - [基线配置与前期资料](docs/prior_art.md) —— 两套可直接复制的启动命令、参数表、LMCache / OpenEvolve
 - [评测入口接口设计](docs/eval_harness_design.md) —— 统一数据/结果 JSON、适配器、插桩层、首周排期
