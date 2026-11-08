@@ -1,0 +1,30 @@
+# 统一任务规格：LLM 方向（首周基线）
+direction: llm
+objective:
+  主指标: e2e_p99
+  次指标: [显存峰值, 前缀命中率, 输出token吞吐]
+model:
+  name: Qwen3-8B
+  path: /vepfs-mlp2/xts001/400119/zgca-deploy-bench/models/Qwen3-8B-ms
+  dtype: bfloat16
+  max_model_len: 8192        # short_chat；agent_tool 用 32768
+  tp: 1
+  sampling: {temperature: 0, greedy: true, ignore_eos: true, enable_thinking: false}
+hardware:
+  host: di-20260615120621-792lc
+  ssh_port: 54153
+  gpu: NVIDIA A100-SXM4-80GB
+  engine: vLLM 0.30.0+cu129
+resources:
+  gpu_mem_GB: 80
+  gpu_memory_utilization: 0.85
+  deadline_ms: 60000
+quality:
+  mode: lossless
+  note: 输出与参考 token 一致（strict / 诊断两级，见 run_plan §5-Q2）
+whitelist: [engine/middleware/**, configs/engine/**]
+budget: {wall_clock_h: 10, gpu_hours: 10, fence: "期满按起点代码成绩计"}
+test_data:
+  split: dev
+  holder: VLM 方向
+  arrival_seed: 20261101

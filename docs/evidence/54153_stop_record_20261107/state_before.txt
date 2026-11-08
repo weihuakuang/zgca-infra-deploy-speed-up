@@ -1,0 +1,17 @@
+== stopped_at: 2026-11-07T12:49:52+00:00 ==
+== ps ==
+  79975       1    01:38:43 tmux new-session -d -s af-stage2-monitor bash /vepfs-mlp2/xts001/400119/autofigure_repro/output/stage2_monitor_20261107/launch.sh
+  80004       1    01:38:40 /root/.local/share/codex-proxy/mihomo -d /root/.config/autofigure/stage2_proxy_20261107 -f /root/.config/autofigure/stage2_proxy_20261107/config.yaml
+  80077       1    01:38:36 /vepfs-mlp2/xts001/400119/autofigure_repro/.venv-client/bin/python /vepfs-mlp2/xts001/400119/autofigure_repro/scripts/run_stage2_followon.py --plan /vepfs-mlp2/xts001/400119/autofigure_repro/output/stage2_monitor_20261107/attempts/recovery_1794049872391671369/followon_plan.json
+  80081   80077    01:38:36 /vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin/python /vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin/vllm serve /vepfs-mlp2/xts001/400119/autofigure_repro/models/qwen3.8-27b --served-model-name qwen3.8-27b --host 127.0.0.1 --port 8000 --tensor-parallel-size 2 --dtype bfloat16 --kv-cache-dtype auto --max-model-len 131072 --max-num-seqs 4 --max-num-batched-tokens 8192 --gpu-memory-utilization 0.70 --limit-mm-per-prompt {"image":6,"video":0} --reasoning-parser qwen3 --default-chat-template-kwargs {"enable_thinking": true, "preserve_thinking": false} --generation-config vllm --enable-lora --max-lora-rank 16 --lora-modules qwen3.8-27b-stage1=/vepfs-mlp2/xts001/400119/autofigure_repro/runs/qwen38_stage1_sft_20261106_resume70/adapter
+  80798   80081    01:37:10 /vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin/python -s -c from multiprocessing.resource_tracker import main;main(55)
+  82809   80077    01:33:41 /vepfs-mlp2/xts001/400119/autofigure_repro/.venv-qwen-distill/bin/python /vepfs-mlp2/xts001/400119/autofigure_repro/scripts/two_stage_distill.py collect-critic --dataset /vepfs-mlp2/xts001/400119/autofigure_repro/data/distill_two_stage_20261102 --student-model qwen3.8-27b-stage1 --stage1-deployment /vepfs-mlp2/xts001/400119/autofigure_repro/output/stage2_monitor_20261107/attempts/recovery_1794049872391671369/automatic/deployment.json
+ 117846   79975       08:42 .venv-client/bin/python -u scripts/monitor_stage2.py --config output/stage2_monitor_20261107/config.json
+== listener 8000 ==
+LISTEN 0      2048       127.0.0.1:8000       0.0.0.0:*    users:(("vllm",pid=80081,fd=19))            
+== tmux ==
+af-llada-stage3: 1 windows (created Sat Nov  7 12:41:04 2026)
+af-stage2-monitor: 1 windows (created Sat Nov  7 12:41:10 2026)
+== GPU ==
+0, 58081 MiB, 100 %
+1, 58081 MiB, 100 %

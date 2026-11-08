@@ -1,0 +1,1 @@
+/vepfs-mlp2/xts001/400119/autofigure_repro/.venv-client/bin/python /vepfs-mlp2/xts001/400119/autofigure_repro/scripts/run_stage2_followon.py --plan /vepfs-mlp2/xts001/400119/autofigure_repro/output/stage2_monitor_20261107/attempts/recovery_1794049872391671369/followon_plan.json 

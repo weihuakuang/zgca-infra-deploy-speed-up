@@ -1,0 +1,9 @@
+== stopped_confirmed_at: 2026-11-07T12:50:14+00:00 ==
+== ps (should be empty of our targets) ==
+  79975       1    01:39:05 tmux new-session -d -s af-stage2-monitor bash /vepfs-mlp2/xts001/400119/autofigure_repro/output/stage2_monitor_20261107/launch.sh
+  80004       1    01:39:02 /root/.local/share/codex-proxy/mihomo -d /root/.config/autofigure/stage2_proxy_20261107 -f /root/.config/autofigure/stage2_proxy_20261107/config.yaml
+== tmux ==
+af-llada-stage3: 1 windows (created Sat Nov  7 12:41:04 2026)
+== GPU ==
+0, NVIDIA A100-SXM4-80GB, 4 MiB, 0 %
+1, NVIDIA A100-SXM4-80GB, 4 MiB, 0 %

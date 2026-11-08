@@ -1,0 +1,132 @@
+{
+  "生成时间": "2026-11-07T13:50:40+0000",
+  "仓库提交": "7837904",
+  "引擎": {
+    "vllm": "0.30.0+cu129",
+    "python": "Python 3.12.15",
+    "torch": "2.13.0+cu129"
+  },
+  "硬件": {
+    "hostname": "di-20260615120621-792lc",
+    "gpu": "NVIDIA A100-SXM4-80GB, 81920 MiB\nNVIDIA A100-SXM4-80GB, 81920 MiB"
+  },
+  "服务进程": [
+    {
+      "pid": 120026,
+      "cmdline": "/vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin/python /vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin/vllm serve /vepfs-mlp2/xts001/400119/zgca-deploy-bench/models/Qwen3-8B-ms --served-model-name qwen3-8b --host 127.0.0.1 --port 8000 --dtype bfloat16 --tensor-parallel-size 1 --max-model-len 8192 --max-num-seqs 64 --max-num-batched-tokens 8192 --gpu-memory-utilization 0.85 --enable-prefix-caching --enable-chunked-prefill --block-size 16"
+    },
+    {
+      "pid": 122132,
+      "cmdline": "/vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin/python /vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin/vllm serve /vepfs-mlp2/xts001/400119/zgca-deploy-bench/models/Qwen3-8B-ms --served-model-name qwen3-8b --host 127.0.0.1 --port 8001 --dtype bfloat16 --tensor-parallel-size 1 --max-model-len 32768 --max-num-seqs 16 --max-num-batched-tokens 8192 --block-size 64 --gpu-memory-utilization 0.85 --enable-prefix-caching --enable-chunked-prefill"
+    }
+  ],
+  "模型": {
+    "路径": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/models/Qwen3-8B-ms",
+    "文件": {
+      ".gitattributes": {
+        "bytes": 2127,
+        "sha256": "088e25d6bceaa8943f4f292006210358292349cc36e7578f80c62fce75535f46"
+      },
+      "LICENSE": {
+        "bytes": 11343,
+        "sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e"
+      },
+      "README.md": {
+        "bytes": 16660,
+        "sha256": "0f36caaff9c2516411a7738db384606263ba653c1e63e61d72f511606164d5a6"
+      },
+      "config.json": {
+        "bytes": 728,
+        "sha256": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30"
+      },
+      "configuration.json": {
+        "bytes": 73,
+        "sha256": "f888421726665e8a84b738eed42a64875aed79de8be7daade851ac8bf4c0cef9"
+      },
+      "generation_config.json": {
+        "bytes": 239,
+        "sha256": "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2"
+      },
+      "merges.txt": {
+        "bytes": 1671853,
+        "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5"
+      },
+      "model-00001-of-00005.safetensors": {
+        "bytes": 3996250744,
+        "sha256": "31d6a825ae35f11fb85b195b4c42c146c051e446433125a215336abdf95cbf5f"
+      },
+      "model-00002-of-00005.safetensors": {
+        "bytes": 3993160032,
+        "sha256": "5991236cea6fe21f3d43cab0f0e84448734fbbe0789816202989f2ddc9d18282"
+      },
+      "model-00003-of-00005.safetensors": {
+        "bytes": 3959604768,
+        "sha256": "c5185c4794be2d8a9784d5753c9922db38df478ce11f9ed0b415b7304d896836"
+      },
+      "model-00004-of-00005.safetensors": {
+        "bytes": 3187841392,
+        "sha256": "b5ee7de71fbf17db3d5704e0c8f2bc7d005ca9e1d7ca2aeb19827b0cfcaa917a"
+      },
+      "model-00005-of-00005.safetensors": {
+        "bytes": 1244659840,
+        "sha256": "20c2d6366ab85c90786ccdd829cd2b9e7d30ef3b2ebbb998280e7e4014b542ff"
+      },
+      "model.safetensors.index.json": {
+        "bytes": 32878,
+        "sha256": "f9fdbcb91c23971c13ec5d5f2573d2349e8f61f2f049371ec699281748fdb1bc"
+      },
+      "tokenizer.json": {
+        "bytes": 11422654,
+        "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+      },
+      "tokenizer_config.json": {
+        "bytes": 9732,
+        "sha256": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101"
+      },
+      "vocab.json": {
+        "bytes": 2776833,
+        "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+      }
+    },
+    "config_sha256": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+    "index_sha256": "f9fdbcb91c23971c13ec5d5f2573d2349e8f61f2f049371ec699281748fdb1bc"
+  },
+  "数据": {
+    "agent_tool_20x3.jsonl": {
+      "bytes": 1030830,
+      "sha256": "c58593d3d40d0052e05c0ebca44ac9d2b845d5ea7cc41ada346e3dbe8dce437a"
+    },
+    "smoke_agent_12.jsonl": {
+      "bytes": 44812,
+      "sha256": "96d5c119e143f9a9b7cca61e2cd0c73214737a01cd33fd25632b2b31a7d7370d"
+    },
+    "short_chat_1000.jsonl": {
+      "bytes": 3810634,
+      "sha256": "3e7551d0699d333c1cfdf3218d46265f7943e3f0a0851edc1bfe546b9f13449b"
+    },
+    "smoke_20.jsonl": {
+      "bytes": 64194,
+      "sha256": "cda591059591636985e7a16e4265a6a749511865c3f9b7134d4d76394d84797a"
+    },
+    "DATA_META.json": {
+      "bytes": 13857,
+      "sha256": "0a8cbd0a46ce3fea38a44bb2589e39a7663a73cec081b300b1c4211f11c56c81"
+    }
+  },
+  "代码": {
+    "bench/adapters/http_stream.py": "a10ac1f91e4165849365cbe1bd70d5ab6b408f5b23c3804ac92e887d80b06508",
+    "bench/data/build_agent_tool.py": "0d084088c158910e255c2aaf551bcbd81655dbbf2599aef958986eea2f7d454f",
+    "bench/data/build_short_chat.py": "cfdf59b5ac90ba8a6d3efc5f924d25cd228a21748a85b8b7fed2ef375761de29",
+    "bench/data/common.py": "f48ff32606cf2bcb41442c4cc449eb880e75f2c469e50b20385f312f1350d9f1",
+    "bench/data/finalize_meta.py": "68c2ddcabfe303794cb6b0fa21f805cd17791d836ff9c7738178e36895c12f1a",
+    "bench/data/verify_data.py": "68dcdc39cc43cfcabe6ad6a935dd67cf83ca475bf7cfe257101d75425c1e16a7",
+    "bench/entry/replay.py": "f6bf5f180b12d38f6569eff5aa2f251915c84bf076a9012e4fff5a06d8069e61",
+    "bench/instrument/collector.py": "3db27ae13d5b0c9c17b8220f0f23bf59e279b40f1f86de8510cbc27f1d3b3827",
+    "bench/records/schema.py": "49b1591494bc64db5cf3e3bcf8c600187b2df01caa44bc1b2ed2d38ba36aeded",
+    "bench/scoring/metrics.py": "97d699a7192f31e1cad8cb697b94852ae896ba38eae741ceba6901782ba29480",
+    "bench/scripts/freeze_manifest.py": "51020deae76a9004828c6b9a1acfc487d50e3c89f0dd1e63e46e3277961e8267",
+    "bench/scripts/make_report.py": "7bbf675d4b3b4676d74cbe7d07530c10961c79ba1eba27b63dbab333d7316742",
+    "bench/scripts/run_baseline.py": "0d33bf9acdec46490da983a67b07182279970cf3143ee7b357dc5bab7308b0d4",
+    "scripts/run_baseline.py": "9ff69136813f74dced5c4690dd1c6abf54e6aed0a506fde1ded043109ccc2cf7"
+  }
+}
