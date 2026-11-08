@@ -12,10 +12,18 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from bench.adapters.http_stream import HttpStreamAdapter, RawOutcome
+from bench.entry.tool_gate import missing_predecessors, sha256_text, verify_tool_result
 from bench.instrument.collector import ResultBuilder
 from bench.records.schema import RequestRecord
 
-FAILURE_MAP = {"timeout": "TIMEOUT", "oom": "OOM", "http": "UNKNOWN", "crash": "CRASH"}
+FAILURE_MAP = {
+    "timeout": "TIMEOUT",
+    "oom": "OOM",
+    "http": "UNKNOWN",
+    "crash": "CRASH",
+    "dep_violation": "DEPENDENCY_VIOLATION",
+    "resume_mismatch": "RESUME_CHECKSUM_MISMATCH",
+}
 
 
 @dataclass
@@ -25,6 +33,7 @@ class ReplayConfig:
     timeout_s: float = 180.0
     arrival_scale: float = 1.0  # open 模式下对 trace 到达时刻的整体缩放
     repeat: int = 0
+    tool_results: Dict[str, str] | None = None  # 测试/注入用：request_id -> 工具实际返回文本
 
 
 def _now_ns() -> int:
@@ -50,6 +59,11 @@ class ReplayScheduler:
         self.handoff_offsets_ms: List[float] = []
         self.tool_wait_ms: Dict[str, float] = {}
         self.outcomes: List[RawOutcome] = []
+
+    @staticmethod
+    def _failed_outcome(req: RequestRecord, kind: str, message: str) -> RawOutcome:
+        now = _now_ns()
+        return RawOutcome(req.request_id, False, now, None, now, [], 0, message, kind)
 
     # ---------- open ----------
     async def _run_open(self, client, requests: Sequence[RequestRecord]) -> None:
@@ -96,12 +110,31 @@ class ReplayScheduler:
 
         async def run_session(turns: List[RequestRecord]) -> None:
             async with sem:
+                completed: set = set()
                 for req in turns:
+                    # 依赖顺序：前置必须已完成，否则显式记失败（不静默排队）
+                    missing = missing_predecessors(req, completed)
+                    if missing:
+                        self.outcomes.append(self._failed_outcome(
+                            req, "dep_violation", f"前置未完成: {missing}"))
+                        continue
+                    # 工具结果校验：只在实际提供了工具返回文本时启用
+                    expected = req.dependency.get("工具结果哈希")
+                    if expected and self.cfg.tool_results is not None \
+                            and req.request_id in self.cfg.tool_results:
+                        actual = self.cfg.tool_results[req.request_id]
+                        if not verify_tool_result(expected, actual):
+                            self.outcomes.append(self._failed_outcome(
+                                req, "resume_mismatch",
+                                f"工具结果哈希不符: 期望 {expected} 实得 {sha256_text(actual)}"))
+                            continue
                     wait_ms = float(req.dependency.get("工具等待毫秒", 0) or 0)
                     if wait_ms > 0:
                         await asyncio.sleep(wait_ms / 1000.0)
                     self.tool_wait_ms[req.request_id] = wait_ms
                     self.outcomes.append(await self.adapter.generate(client, req))
+                    if self.outcomes[-1].ok:
+                        completed.add(req.request_id)
 
         await asyncio.gather(*[run_session(t) for t in sessions.values()])
 

@@ -24,6 +24,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from bench.adapters.http_stream import HttpStreamAdapter  # noqa: E402
 from bench.entry.replay import ReplayConfig, ReplayScheduler  # noqa: E402
 from bench.instrument.collector import ResultBuilder  # noqa: E402
+from bench.entry.tool_gate import sha256_text  # noqa: E402
+from bench.guards.kv_checksum import KVBlockGuard  # noqa: E402
 from bench.records.schema import Arrival, InputSegment, RequestRecord  # noqa: E402
 
 
@@ -114,6 +116,44 @@ async def run_injections(url: str) -> dict:
     return {r.request_id: r.to_json() for r in results}
 
 
+def two_turn(tool_result_text: str = "expected-tool-result", reversed_order: bool = False):
+    t1 = req("t1", "OK")
+    t2 = req("t2", "OK")
+    t1.arrival.session = "sess"
+    t2.arrival.session = "sess"
+    t1.arrival.turn = 2 if reversed_order else 1
+    t2.arrival.turn = 1 if reversed_order else 2
+    t2.dependency = {
+        "前置": [t1.request_id],
+        "工具等待毫秒": 0,
+        "工具结果哈希": sha256_text(tool_result_text),
+        "工具结果token数": 5,
+    }
+    return t1, t2
+
+
+async def run_session_case(url: str, turns, tool_results=None) -> dict:
+    builder = ResultBuilder(run_id="selftest-checksum")
+    adapter = HttpStreamAdapter(url, timeout_s=2.0)
+    cfg = ReplayConfig(mode="session", concurrency=2, timeout_s=2.0, tool_results=tool_results)
+    sched = ReplayScheduler(adapter, builder, cfg)
+    await sched.run(turns)
+    results = sched.build_results(turns, {"显存峰值": None, "CPU峰值": None}, engine="fake", output_tokens=0)
+    return {r.request_id: r.to_json() for r in results}
+
+
+def kv_tamper_check() -> bool:
+    guard = KVBlockGuard()
+    guard.put("blk-0", b"kv-block-content")
+    ok = guard.get("blk-0") == b"kv-block-content"
+    guard.tamper("blk-0", b"corrupted-content")
+    try:
+        guard.get("blk-0")
+        return False
+    except ValueError:
+        return ok and guard.tamper_detected
+
+
 def dep_violation_check() -> bool:
     """前置不在 trace 中：调度器必须抛错（显式失败而非静默排队）。"""
     r = req("child", "OK")
@@ -156,6 +196,34 @@ def main() -> int:
     dep_ok = dep_violation_check()
     print(f"  {'PASS' if dep_ok else 'FAIL'} 依赖违例：前置缺失时调度器显式报错")
     failed |= not dep_ok
+
+    # 乱序/篡改工具结果：哈希不符必须归因为 RESUME_CHECKSUM_MISMATCH
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url2 = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        t1, t2 = two_turn(tool_result_text="expected-tool-result")
+        res = asyncio.run(run_session_case(url2, [t1, t2],
+                                            tool_results={"t2": "tampered-tool-result"}))
+        r = res["t2"]
+        ok = r["状态"] == "失败" and r["失败原因"] == "RESUME_CHECKSUM_MISMATCH"
+        print(f"  {'PASS' if ok else 'FAIL'} 篡改工具结果：状态={r['状态']} 原因={r['失败原因']} "
+              f"(期望 失败/RESUME_CHECKSUM_MISMATCH)")
+        failed |= not ok
+
+        t1, t2 = two_turn(reversed_order=True)
+        res = asyncio.run(run_session_case(url2, [t1, t2]))
+        r = res["t2"]
+        ok = r["状态"] == "失败" and r["失败原因"] == "DEPENDENCY_VIOLATION"
+        print(f"  {'PASS' if ok else 'FAIL'} 乱序依赖：状态={r['状态']} 原因={r['失败原因']} "
+              f"(期望 失败/DEPENDENCY_VIOLATION)")
+        failed |= not ok
+    finally:
+        server.shutdown()
+
+    kv_ok = kv_tamper_check()
+    print(f"  {'PASS' if kv_ok else 'FAIL'} KV 块篡改：校验和可检出")
+    failed |= not kv_ok
     print(f"== {'全部通过' if not failed else '有失败项'} ==")
     return 1 if failed else 0
 

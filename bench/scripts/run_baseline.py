@@ -17,6 +17,7 @@ import argparse
 import asyncio
 import json
 import os
+import resource
 import sys
 import time
 from typing import Any, Dict, List
@@ -47,6 +48,8 @@ def parse_args() -> argparse.Namespace:
                    help="正式计时前把整条 trace 先跑一遍（预热 prefix cache / 图）；--no-warmup-trace 关闭")
     p.add_argument("--arrival-scale", type=float, default=1.0)
     p.add_argument("--device", type=int, default=0, help="采样哪张卡（-1 表示全部）")
+    p.add_argument("--instrument", action=argparse.BooleanOptionalAction, default=True,
+                   help="插桩开关；--no-instrument 用于开销 A/B（不采样、不构造结果、不写 jsonl）")
     return p.parse_args()
 
 
@@ -109,39 +112,77 @@ async def main() -> int:
             repeat=i,
         )
         sched = ReplayScheduler(adapter, builder, cfg)
-        metrics_before = scrape_metrics(args.url)
-        dev = [args.device] if args.device >= 0 else None
-        sampler = GpuSampler(interval_s=0.05, device_index=dev)
-        sampler.start()
+        if args.instrument:
+            metrics_before = scrape_metrics(args.url)
+            dev = [args.device] if args.device >= 0 else None
+            sampler = GpuSampler(interval_s=0.05, device_index=dev)
+            sampler.start()
         outcomes, run_stats = await sched.run(requests)
-        mem = sampler.stop()
-        metrics_after = scrape_metrics(args.url)
-        engine_metrics = {
-            "prefix_cache_hits_delta": round(metrics_after.get("hits", 0) - metrics_before.get("hits", 0), 1),
-            "prefix_cache_queries_delta": round(metrics_after.get("queries", 0) - metrics_before.get("queries", 0), 1),
-        }
-
-        results = sched.build_results(requests, mem, args.engine, output_tokens=0)
-        result_dicts = [r.to_json() for r in results]
-        path = os.path.join(args.out_dir, f"{args.label}_r{i}.jsonl")
-        with open(path, "w", encoding="utf-8") as f:
-            for d in result_dicts:
-                f.write(json.dumps(d, ensure_ascii=False) + "\n")
-        summary = summarize_run(result_dicts, wall_ms=run_stats["wall_ms"], extra={
-            "engine": args.engine,
-            "load_type": "/".join(sorted(loads)),
-            "mode": args.mode,
-            "concurrency": args.concurrency,
-            "repeat": i,
-            "run_stats": run_stats,
-        })
+        rss_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+        if args.instrument:
+            mem = sampler.stop()
+            metrics_after = scrape_metrics(args.url)
+        else:
+            mem = {"显存峰值": None, "显存均值": None, "CPU峰值": None}
+        if args.instrument:
+            results = sched.build_results(requests, mem, args.engine, output_tokens=0)
+            result_dicts = [r.to_json() for r in results]
+            path = os.path.join(args.out_dir, f"{args.label}_r{i}.jsonl")
+            with open(path, "w", encoding="utf-8") as f:
+                for d in result_dicts:
+                    f.write(json.dumps(d, ensure_ascii=False) + "\n")
+            summary = summarize_run(result_dicts, wall_ms=run_stats["wall_ms"], extra={
+                "engine": args.engine,
+                "load_type": "/".join(sorted(loads)),
+                "mode": args.mode,
+                "concurrency": args.concurrency,
+                "repeat": i,
+                "run_stats": run_stats,
+            })
+        else:
+            ttft = [o.ttft_ms for o in outcomes if o.ttft_ms is not None]
+            e2e = [o.e2e_ms for o in outcomes if o.e2e_ms is not None]
+            ok_n = sum(1 for o in outcomes if o.ok)
+            wall_s = run_stats["wall_ms"] / 1000.0
+            summary = {
+                "引擎": args.engine,
+                "负载": "/".join(sorted(loads)),
+                "模式": args.mode,
+                "并发": args.concurrency,
+                "重复": i,
+                "请求数": len(outcomes),
+                "完成数": ok_n,
+                "失败数": len(outcomes) - ok_n,
+                "墙钟_秒": round(wall_s, 3),
+                "请求吞吐_rps": round(len(outcomes) / wall_s, 3) if wall_s else None,
+                "输出token吞吐_tps": round(sum(o.n_tokens for o in outcomes) / wall_s, 1) if wall_s else None,
+                "首token_ms": {
+                    "p50": round(sorted(ttft)[int(0.5 * len(ttft))], 1) if ttft else None,
+                    "p99": round(sorted(ttft)[min(len(ttft) - 1, int(0.99 * len(ttft)))], 1) if ttft else None,
+                },
+                "完成_ms": {
+                    "p50": round(sorted(e2e)[int(0.5 * len(e2e))], 1) if e2e else None,
+                    "p99": round(sorted(e2e)[min(len(e2e) - 1, int(0.99 * len(e2e)))], 1) if e2e else None,
+                },
+                "失败归因": {},
+                **run_stats,
+            }
+        if args.instrument:
+            engine_metrics = {
+                "prefix_cache_hits_delta": round(metrics_after.get("hits", 0) - metrics_before.get("hits", 0), 1),
+                "prefix_cache_queries_delta": round(metrics_after.get("queries", 0) - metrics_before.get("queries", 0), 1),
+            }
+        else:
+            engine_metrics = {}
+        summary["插桩"] = args.instrument
+        summary["harness峰值内存_MB"] = round(rss_mb, 1)
         summary["引擎前缀缓存增量"] = engine_metrics
         with open(os.path.join(args.out_dir, f"{args.label}_r{i}_summary.json"), "w", encoding="utf-8") as f:
             json.dump(summary, f, ensure_ascii=False, indent=2)
         run_summaries.append(summary)
         print(f"[run {i}] rps={summary['请求吞吐_rps']} tok/s={summary['输出token吞吐_tps']} "
               f"ttft_p50={summary['首token_ms']['p50']}ms e2e_p99={summary['完成_ms']['p99']}ms "
-              f"mem_peak={summary['显存峰值_GB']}GB fail={summary['失败数']}")
+              f"mem_peak={summary.get('显存峰值_GB')}GB fail={summary.get('失败数')}")
 
     agg = median_across(run_summaries)
     agg["引擎"] = args.engine

@@ -123,8 +123,8 @@
 - ✅ 内容保真：1,060 条 round-trip 全通过（字段差异 0、sha256 不符 0）
 - ✅ 时序与依赖：1 万条 open 回放 handoff **P99 0.498ms**、0 违例
 - ◐ 跨适配器：仅 1 个适配器；单适配器 3 次重复 CV：吞吐 0.21%、TTFT 0.79%
-- ◐ 错误检测：OOM/TIMEOUT/DROP/依赖违例 ✅；乱序工具结果、KV 篡改未实现
-- ☐ 额外开销：无 `--no-instrument`，未 A/B
+- ✅ 错误检测：OOM/TIMEOUT/DROP/依赖违例/乱序工具结果/KV 篡改 8/8 通过
+- ✅ 额外开销：时延 +0.17%、RSS +19.1MB
 
 > 自测明细见 [selftest_20261108_interfaces.md](selftest_20261108_interfaces.md)。
 
@@ -176,7 +176,7 @@
 - ✅ 32K 长上下文压力：16×28.7K（458.7K token > 367.8K 池）全部成功、0 抢占，准入排队吸收；吞吐 357 tok/s（短对话 1/5）。见 [exp_20261108_long_context.md](exp_20261108_long_context.md)
 - ☐ 触发真实 KV 驱逐：更长输出（512/1024）、持续会话、或调低 `gpu-memory-utilization`
 - ✅ 1 万条 open 回放：**handoff P99 = 0.498 ms**（max 67.7ms 单点）、0 失败（自测 #2）
-- ☐ 插桩开销 A/B：给 runner 加 `--no-instrument`，同 trace 3 次对比时延与内存（自测 #5）
+- ✅ 插桩开销 A/B：时延 +0.17%、RSS +19.1MB（阈值 ≤2% / ≤1GB）；`--no-instrument` 已加（自测 #5）
 - ✅ 内容保真 round-trip：1,060/1,060 条通过、字段差异 0、哈希不符 0（自测 #1）
 - ◐ 故障注入：OOM/TIMEOUT/DROP/依赖违例全部正确归因；**乱序工具结果与 KV 篡改未实现**（自测 #4 部分）
 
