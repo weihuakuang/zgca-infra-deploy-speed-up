@@ -90,7 +90,7 @@
 - ✅ 高并发短对话（short_chat）
 - ✅ 多轮共享前缀（agent_tool 天然覆盖）
 - ✅ 智能体工具调用：**真实 τ-bench 任务**（20 任务 ×3 轮，官方 policy + gold 动作 + 真实库观测；assistant 动作为标注回放）
-- ☐ 长上下文独立分布（现在只在 agent_tool 里到 12K；32K 服务已就绪但未压）
+- ◐ 长上下文独立分布：已有真实 SWE issue（0.3K–7.8K，29886/0.16）；28K–32K 压力仍在 54153/0.30 上待复跑
 - — VLM / VLA 数据与基线（VLM/VLA 负责人）
 
 ### 2.2 七类中间层任务（§3）
@@ -131,7 +131,7 @@
 ### 2.4 数据（§2）
 
 - ✅ ShareGPT、BurstGPT（到达时间）
-- ✅ τ-bench（tasks_test 20 任务）；☐ LMSYS-Chat-1M、LongBench v2、RULER、Mooncake trace、SWE-bench Verified
+- ✅ τ-bench（tasks_test 20 任务）；✅ SWE-bench Verified（issue 文本，50+10 条）；☐ LMSYS-Chat-1M、LongBench v2、RULER、Mooncake trace
 - ✅ 首期不选混合注意力模型（口径合规）
 - ◐ 数据划分：dev 有；**test 集未建立、交叉保管未落实**
 
@@ -185,7 +185,7 @@
 - ☐ vLLM 原生 KV offload（`--kv-offloading-size`）建"下沉/取回"无损基线
 - ☐ 29139 上 LMCache 可行性 + CUDA 后端回退修复
 - ✅ 起点代码（策略层）：engine/policy + runtime/launch + 守卫；⏸ vLLM 分支按 fork_plan 推迟
-- ◐ 真实轨迹：τ-bench 已替换合成版；SWE-bench Verified（长上下文）待接
+- ✅ 真实轨迹：τ-bench（工具调用）+ SWE-bench Verified（长上下文 issue）均已接入
 - ☐ Llama-3.1-8B-Instruct、Qwen3-30B-A3B（MoE 卸载）接入
 - ☐ 冷启动 TTFT 的 clean 口径固化进报告模板
 

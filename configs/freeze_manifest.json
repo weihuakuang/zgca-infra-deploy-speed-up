@@ -21,6 +21,10 @@
       "sha256": "cfdf59b5ac90ba8a6d3efc5f924d25cd228a21748a85b8b7fed2ef375761de29",
       "bytes": 9084
     },
+    "bench/data/build_swebench_traces.py": {
+      "sha256": "3ea406bcb3e421fd89d58e5223fbc49e4b60cc73f7dfcd355cdd3b53fc2c6f65",
+      "bytes": 3715
+    },
     "bench/data/build_tau_bench_traces.py": {
       "sha256": "b12e2858fa6c99a3777a186b1b1383884f15eb41325672a7b95097d84619d353",
       "bytes": 11577
@@ -140,6 +144,14 @@
     "data/short_chat_1000.jsonl": {
       "sha256": "3e7551d0699d333c1cfdf3218d46265f7943e3f0a0851edc1bfe546b9f13449b",
       "bytes": 3810634
+    },
+    "data/swe_issue_50.jsonl": {
+      "sha256": "7b4ffabd33475b1ab9ea0d782594e55c2ff4ec85b0838ee92f82912fb15ef206",
+      "bytes": 121738
+    },
+    "data/swe_issue_long_10.jsonl": {
+      "sha256": "27192e45a7979fdb2ddf0bb6a955dd8dca86b9578c53b79bfff6ca3b7d2a8a93",
+      "bytes": 132878
     },
     "engine/README.md": {
       "sha256": "1e8e62da0203b9991238597f5dddb7b013c67a58af548ecc78249b26b911d939",

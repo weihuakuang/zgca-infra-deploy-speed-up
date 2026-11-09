@@ -20,6 +20,7 @@ openevolve 就是让AI这种智能体自动设计优化的时候可以参考上�
 - [实验：插桩开销 A/B](docs/exp_20261108_instrument_overhead.md) —— 时延 +0.17%、内存 +19MB（阈值 ≤2% / ≤1GB）
 - [实验：跨适配器一致性](docs/exp_20261108_cross_adapter.md) —— httpx/urllib 两实现、串行逐字节一致、并发批组成漂移
 - [实验：真实 τ-bench 轨迹](docs/exp_20261108_tau_bench.md) —— 真实任务/标注动作/真实观测，TTFT 43.8ms、前缀命中 97.8%
+- [实验：真实 SWE-bench 长上下文](docs/exp_20261109_swe_bench.md) —— 50+10 条真实 issue，8.11 req/s、TTFT 62.7ms
 - [起点代码与守卫](docs/start_code_20261108.md) —— engine/ 可改区边界、冻结/白名单校验、fork 迁移计划
 - [任务 Checklist 与进度](docs/checklist_20261108.md) —— 文档任务逐条对照、现有实验结果、下一步优先级
 - [服务器环境盘点](docs/server_inventory.md) —— 三台可达 GPU 机、权重位置、环境差距清单
