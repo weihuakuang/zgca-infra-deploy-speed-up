@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Qwen3-8B 部署基线：已有实验结果（幻灯片）</title>
+<style>
+  :root{
+    --bg:#eef2f7; --ink:#0f172a; --muted:#5b6b82; --line:#d7e0ea;
+    --card:#ffffff; --blue:#2563eb; --blue-2:#dbeafe; --green:#059669; --green-2:#d1fae5;
+    --amber:#d97706; --amber-2:#fef3c7; --red:#dc2626; --red-2:#fee2e2;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+  body{overflow:hidden}
+  #stage{width:1280px;height:720px;position:absolute;left:50%;top:50%;
+    transform-origin:center center;transform:translate(-50%,-50%) scale(var(--s,1))}
+  .slide{position:absolute;inset:0;background:var(--card);border-radius:10px;
+    box-shadow:0 10px 40px rgba(15,23,42,.16);padding:44px 58px 50px;display:none;overflow:hidden}
+  .slide.active{display:block}
+  .kicker{color:var(--muted);font-size:13.5px;letter-spacing:.12em;margin-bottom:8px}
+  h1{font-size:40px;line-height:1.18;margin:0 0 10px;letter-spacing:-.4px}
+  h2{font-size:31px;margin:0 0 6px;letter-spacing:-.3px}
+  .lede{font-size:18.5px;color:#334155;line-height:1.5;margin:0 0 14px}
+  .lede b{color:var(--ink)}
+  .banner{margin:12px 0 14px;padding:11px 15px;border-radius:8px;background:var(--blue-2);
+    border-left:5px solid var(--blue);font-size:18px;font-weight:650;line-height:1.45}
+  .banner.green{background:var(--green-2);border-left-color:var(--green)}
+  .banner.amber{background:var(--amber-2);border-left-color:var(--amber)}
+  .banner.red{background:var(--red-2);border-left-color:var(--red)}
+  table{border-collapse:collapse;width:100%;font-size:16px}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+  th{font-size:12.5px;color:var(--muted);letter-spacing:.05em;font-weight:700;white-space:nowrap}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  tbody tr:nth-child(even) td{background:#fbfdff}
+  tr.hl td{background:#f2f7ff}
+  .cols{display:grid;gap:20px}
+  .c2{grid-template-columns:1fr 1fr}
+  .c3{grid-template-columns:1fr 1fr 1fr}
+  .c-63{grid-template-columns:63fr 37fr}
+  .card{border:1px solid var(--line);border-radius:9px;padding:14px 16px;background:#fbfdff}
+  .card h3{margin:0 0 5px;font-size:15px;color:var(--muted);font-weight:600}
+  .card .sub{font-size:13.5px;color:#475569;line-height:1.55}
+  .big{font-size:34px;font-weight:750;letter-spacing:-.4px;line-height:1.1}
+  .big small{font-size:15px;font-weight:600;color:var(--muted)}
+  .note{position:absolute;left:58px;right:58px;bottom:16px;font-size:12px;color:var(--muted)}
+  .pageno{position:absolute;right:22px;bottom:13px;font-size:12px;color:#94a3b8}
+  .bar-row{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:13px}
+  .bar-label{width:120px;color:var(--muted);text-align:right;flex:none}
+  .bar-track{flex:1;height:19px;background:#f1f5f9;border-radius:5px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:5px;background:linear-gradient(90deg,#60a5fa,#2563eb)}
+  .bar-fill.a{background:linear-gradient(90deg,#fbbf24,#d97706)}
+  .bar-fill.g{background:linear-gradient(90deg,#34d399,#059669)}
+  .bar-val{width:118px;text-align:right;font-variant-numeric:tabular-nums;color:#334155;font-weight:600;flex:none;white-space:nowrap}
+  .legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:4px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+  .foot{position:absolute;left:58px;right:58px;bottom:38px;font-size:12px;color:#94a3b8}
+  #progress{position:fixed;left:0;top:0;height:3px;background:var(--blue);width:0;z-index:9;transition:width .18s}
+  #hint{position:fixed;right:14px;top:10px;font-size:11px;color:#94a3b8;z-index:9}
+  @page{size:13.333in 7.5in;margin:0}
+  @media print{
+    html,body{background:#fff;overflow:visible}
+    #stage{position:static;transform:none;width:auto;height:auto}
+    .slide{position:relative;display:block !important;page-break-after:always;box-shadow:none;border-radius:0;
+      width:1280px;height:720px;margin:0 auto}
+    #progress,#hint{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="hint">← → 翻页 · F 全屏 · P 打印</div>
+<div id="stage">
+
+<!-- 1 -->
+<section class="slide active">
+  <div class="kicker">LLM 方向 · 部署基线</div>
+  <h1>Qwen3-8B 部署基线：已有实验结果</h1>
+  <p class="lede">2026 年 11 月 9 日 · 只列已经做完的实验</p>
+  <div class="cols c3" style="margin-top:24px">
+    <div class="card"><h3>短对话饱和</h3><div class="big">13.4<small> 请求/秒</small></div><div class="sub">单卡 A100 80G<br>1,717 tok/秒</div></div>
+    <div class="card"><h3>缓存的价值</h3><div class="big">15.5<small> 倍</small></div><div class="sub">首字 59ms vs 关缓存 922ms<br>多轮工具调用</div></div>
+    <div class="card"><h3>记录开销</h3><div class="big">+0.17<small>%</small></div><div class="sub">内存 +19MB<br>对服务几乎无影响</div></div>
+  </div>
+  <div class="foot">数据源：results/ 下各实验目录；口径与细节：docs/experiments_summary_20261108.md</div>
+  <div class="pageno">1 / 9</div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="kicker">口径</div>
+  <h2>环境与测量方式</h2>
+  <p class="lede">所有数字都来自同一套环境与同一种测量方式，换机器或换引擎版本不能直接比较。</p>
+  <div class="cols c2" style="margin-top:8px">
+    <div class="card"><h3>机器与模型</h3><div class="sub">
+      一台 A100 80G · Qwen3-8B（bf16，16G 权重）· vLLM 0.30.0<br>
+      长上下文一组在另一台 1×A100、vLLM 0.16.0 上跑，已单独标注
+    </div></div>
+    <div class="card"><h3>测量方式</h3><div class="sub">
+      贪心解码（temperature=0）· 固定输出 128 个 token<br>
+      每个配置跑三遍取中间值 · 计时前先预热一遍请求序列
+    </div></div>
+  </div>
+  <div class="banner" style="margin-top:16px">首字延迟 = 发出请求到看见第一个字；整句 99% = 99% 的请求在这个时间内完成。</div>
+  <div class="cols c3" style="margin-top:14px">
+    <div class="card"><h3>短对话</h3><div class="sub">ShareGPT 1000 条真实对话<br>按接近真实的节奏发送</div></div>
+    <div class="card"><h3>工具调用</h3><div class="sub">τ-bench 20 个任务 × 3 轮<br>轮间 2–4 秒工具等待</div></div>
+    <div class="card"><h3>长上下文</h3><div class="sub">SWE-bench 50 条 issue<br>另测最长 10 条</div></div>
+  </div>
+  <div class="pageno">2 / 9</div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <div class="kicker">实验 1</div>
+  <h2>三类负载的基线</h2>
+  <p class="lede">三种常见用法：很多人同时问短问题、智能体反复调工具、把很长的文档或代码贴进来。短对话用 ShareGPT 1000 条；工具调用用 τ-bench 20 个任务 × 3 轮；长上下文用 SWE-bench 50 条 issue。</p>
+  <table>
+    <thead><tr><th>负载</th><th class="n">并发</th><th class="n">请求/秒</th><th class="n">tok/秒</th><th class="n">首字延迟</th><th class="n">整句 99%</th></tr></thead>
+    <tbody>
+      <tr class="hl"><td>短对话</td><td class="n">64</td><td class="n">13.4</td><td class="n">1,717</td><td class="n">0.94 秒</td><td class="n">5.48 秒</td></tr>
+      <tr><td>短对话</td><td class="n">128</td><td class="n">13.5</td><td class="n">1,725</td><td class="n">5.59 秒</td><td class="n">11.19 秒</td></tr>
+      <tr><td>短对话</td><td class="n">256</td><td class="n">13.4</td><td class="n">1,718</td><td class="n">14.88 秒</td><td class="n">20.90 秒</td></tr>
+      <tr class="hl"><td>工具调用</td><td class="n">8</td><td class="n">1.91</td><td class="n">245</td><td class="n">43.8 毫秒</td><td class="n">1.54 秒</td></tr>
+      <tr class="hl"><td>长上下文（0.16）</td><td class="n">16</td><td class="n">8.11</td><td class="n">1,038</td><td class="n">62.7 毫秒</td><td class="n">1.62 秒</td></tr>
+    </tbody>
+  </table>
+  <div class="banner amber" style="margin-top:12px">并发从 64 加到 256，吞吐没变，首字延迟从 0.94 秒涨到 14.88 秒——多出来的并发只是排队。</div>
+  <div class="note">工具调用缓存命中 97.8%；短对话按接近真实的节奏发送</div>
+  <div class="pageno">3 / 9</div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <div class="kicker">实验 2</div>
+  <h2>缓存：冷启动与开关</h2>
+  <p class="lede">多轮对话里，每次请求的开头常和上一轮重复。分别在服务跑热、服务刚启动（缓存为空）、关闭缓存三种状态下测同一批请求。</p>
+  <table>
+    <thead><tr><th>条件</th><th class="n">请求/秒</th><th class="n">tok/秒</th><th class="n">首字延迟</th><th class="n">整句 99%</th><th class="n">缓存命中</th></tr></thead>
+    <tbody>
+      <tr class="hl"><td>热缓存（prefix caching 开）</td><td class="n">1.35</td><td class="n">172.8</td><td class="n">59.3 毫秒</td><td class="n">2.10 秒</td><td class="n">99.3%</td></tr>
+      <tr><td>冷启动首跑（缓存为空）</td><td class="n">1.12</td><td class="n">143.0</td><td class="n">716.6 毫秒</td><td class="n">3.57 秒</td><td class="n">53.7%</td></tr>
+      <tr><td>关闭 prefix caching</td><td class="n">0.90</td><td class="n">115.3</td><td class="n">922.0 毫秒</td><td class="n">6.30 秒</td><td class="n">0%</td></tr>
+    </tbody>
+  </table>
+  <div class="card" style="margin-top:10px"><h3>按轮次的首字延迟（毫秒）</h3>
+    <table style="font-size:14px">
+      <tr><th>条件</th><th class="n">第 1 轮</th><th class="n">第 2 轮</th><th class="n">第 3 轮</th></tr>
+      <tr><td>热缓存</td><td class="n">59.7</td><td class="n">59.0</td><td class="n">62.6</td></tr>
+      <tr><td>冷启动首跑</td><td class="n">558</td><td class="n">722</td><td class="n">718</td></tr>
+      <tr><td>关闭缓存</td><td class="n">670</td><td class="n">977</td><td class="n">1,646</td></tr>
+    </table>
+  </div>
+  <div class="banner amber" style="margin-top:12px">热缓存比关闭缓存首字快 15 倍；冷启动首跑又比热缓存慢约 12 倍——数字必须带上缓存状态，否则没法比。</div>
+  <div class="note">工具调用负载（20 会话 × 3 轮，并发 8）</div>
+  <div class="pageno">4 / 9</div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <div class="kicker">实验 3</div>
+  <h2>参数扫参：改一个，看一个</h2>
+  <p class="lede">服务端有三个参数直接影响速度和显存：内存块大小、一次批处理多少 token、同时跑多少请求。固定其它参数，每次只调一个。</p>
+  <div class="cols c-63">
+    <div>
+      <table style="font-size:14.5px">
+        <thead><tr><th>批处理 token 上限</th><th class="n">请求/秒</th><th class="n">tok/秒</th><th class="n">首字延迟</th><th class="n">逐 token 间隔</th><th class="n">整句 99%</th></tr></thead>
+        <tbody>
+          <tr><td>2048</td><td class="n">12.88</td><td class="n">1,648</td><td class="n">401 毫秒</td><td class="n">35.4 毫秒</td><td class="n">7.05 秒</td></tr>
+          <tr><td>4096</td><td class="n">13.26</td><td class="n">1,698</td><td class="n">707 毫秒</td><td class="n">32.0 毫秒</td><td class="n">6.67 秒</td></tr>
+          <tr class="hl"><td>8192</td><td class="n">13.39</td><td class="n">1,714</td><td class="n">956 毫秒</td><td class="n">29.6 毫秒</td><td class="n">5.49 秒</td></tr>
+          <tr><td>16384</td><td class="n">13.52</td><td class="n">1,731</td><td class="n">1,676 毫秒</td><td class="n">23.7 毫秒</td><td class="n">5.66 秒</td></tr>
+        </tbody>
+      </table>
+      <div class="legend"><span><i style="background:#d97706"></i>批处理越大：首字越慢、逐 token 越快</span></div>
+    </div>
+    <div>
+      <div class="card"><h3>内存块大小</h3><div class="sub">16 / 32 / 64 / 128：请求/秒 13.43 / 13.42 / 13.44 / 13.42，首字延迟 949–962ms，差异在噪声内；显存 69.1 → 68.4 GB</div></div>
+      <div class="card" style="margin-top:12px"><h3>最大并发序列</h3><div class="sub">32 / 48 / 64 / 128：请求/秒 10.34 / 12.27 / 13.42 / 13.42，首字延迟 3.81 / 1.56 / 1.03 / 0.95 秒；64 之后没有增益</div></div>
+    </div>
+  </div>
+  <div class="banner amber" style="margin-top:14px">批处理越大：首字越慢、逐 token 越快；8192 是整句 99% 的平衡点，当前基线选它。</div>
+  <div class="pageno">5 / 9</div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <div class="kicker">实验 4</div>
+  <h2>长上下文与显存压力</h2>
+  <p class="lede">显存决定同时能放多少上下文。故意把 16 个 2.87 万 token 的请求一起发进去，总需求约 45.9 万 token，超过显存池的 36.8 万，看超了之后是报错、踢请求还是排队。</p>
+  <table>
+    <thead><tr><th>场景</th><th class="n">并发</th><th class="n">请求/秒</th><th class="n">tok/秒</th><th class="n">首字延迟</th><th class="n">整句 99%</th><th class="n">失败/抢占</th></tr></thead>
+    <tbody>
+      <tr class="hl"><td>16 条 28.7K 合成请求（需求 459K，显存池 368K）</td><td class="n">16</td><td class="n">2.79</td><td class="n">357.6</td><td class="n">640.5 毫秒</td><td class="n">5.72 秒</td><td class="n">0 / 0</td></tr>
+      <tr><td>SWE-bench 50 条真实 issue（0.16）</td><td class="n">16</td><td class="n">8.11</td><td class="n">1,037.6</td><td class="n">62.7 毫秒</td><td class="n">1.62 秒</td><td class="n">0 / 0</td></tr>
+      <tr><td>SWE-bench 最长 10 条（2.8K–7.8K）</td><td class="n">4</td><td class="n">2.10</td><td class="n">268.9</td><td class="n">54.4 毫秒</td><td class="n">1.72 秒</td><td class="n">0 / 0</td></tr>
+    </tbody>
+  </table>
+  <div class="banner green" style="margin-top:12px">超了 25% 也没有报错、没有踢掉正在跑的请求，后来的排队等；代价是等待时间和吞吐下降。</div>
+  <div style="margin-top:10px">
+    <h3 style="color:var(--muted);font-size:14px;margin:0 0 2px">输出吞吐对比（tok/秒）</h3>
+    <div class="bar-row"><span class="bar-label">短对话</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">1,717</span></div>
+    <div class="bar-row"><span class="bar-label">SWE 50 条</span><div class="bar-track"><div class="bar-fill" style="width:60.4%"></div></div><span class="bar-val">1,038</span></div>
+    <div class="bar-row"><span class="bar-label">16 × 28.7K</span><div class="bar-track"><div class="bar-fill a" style="width:20.8%"></div></div><span class="bar-val">358</span></div>
+  </div>
+  <div class="note">28.7K 那组吞吐约为短对话的五分之一；SWE-bench 这一组在 0.16 上跑</div>
+  <div class="pageno">6 / 9</div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <div class="kicker">实验 5</div>
+  <h2>记录指标本身的开销</h2>
+  <p class="lede">要把首字延迟、显存、缓存命中记下来，评测程序要在服务旁边采样、把结果写盘。先确认这些记录不会明显拖慢服务：同一序列开/关各跑三次。</p>
+  <table style="margin-top:4px">
+    <thead><tr><th>配置</th><th class="n">请求/秒</th><th class="n">首字延迟</th><th class="n">整句 99%</th><th class="n">进程峰值内存</th></tr></thead>
+    <tbody>
+      <tr><td>插桩开启</td><td class="n">13.215</td><td class="n">572.8 毫秒</td><td class="n">7.13 秒</td><td class="n">95.9 MB</td></tr>
+      <tr><td>插桩关闭</td><td class="n">13.193</td><td class="n">573.0 毫秒</td><td class="n">7.06 秒</td><td class="n">76.8 MB</td></tr>
+      <tr class="hl"><td>差值</td><td class="n">+0.17%</td><td class="n">−0.03%</td><td class="n">≈ 0</td><td class="n">+19.1 MB</td></tr>
+    </tbody>
+  </table>
+  <div class="banner" style="margin-top:14px">延迟差异在噪声内，内存多 19MB，可以放心在正式实验里一直开着记录。</div>
+  <div class="note">这一组在另一台机器（vLLM 0.16.0）上跑；只比较同一台机器的开/关，不与 0.30 横比</div>
+  <div class="pageno">7 / 9</div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <div class="kicker">实验 6</div>
+  <h2>测量工具的自测（已完成四项）</h2>
+  <p class="lede">正式比较方案之前，先确认测量工具本身可信：数据不丢内容、请求按时间发出、出错能正确归因、记录开销可接受。</p>
+  <table style="margin-top:2px">
+    <thead><tr><th>项</th><th>做法与结果</th></tr></thead>
+    <tbody>
+      <tr class="hl"><td>内容保真</td><td>1,060 条请求来回转换，字段差异 0，文本哈希全部一致</td></tr>
+      <tr class="hl"><td>时序</td><td>1 万条请求按预定时间发出，99% 误差 ≤ 0.5 毫秒；失败 0，实测 19.93 请求/秒</td></tr>
+      <tr class="hl"><td>错误检测</td><td>8 种注入故障（OOM、超时、断连、依赖缺失、乱序、工具结果篡改、KV 篡改、正常），全部正确归因</td></tr>
+      <tr class="hl"><td>额外开销</td><td>见上一页：延迟 +0.17%，内存 +19.1 MB</td></tr>
+    </tbody>
+  </table>
+  <div class="banner green" style="margin-top:14px">四项都过：数据不丢、时序准、故障能认、开销可忽略。后面的方案对比可以直接用这套测量工具。</div>
+  <div class="note">只列已完成的实验。跨适配器的引擎级第三实现、KV 驱逐压力两项尚未完成，未列入。</div>
+  <div class="pageno">8 / 9</div>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <div class="kicker">小结</div>
+  <h2>这六组实验说明了什么</h2>
+  <div class="cols c2" style="margin-top:6px">
+    <div class="card"><h3>已经能确定的</h3><div class="sub" style="line-height:1.7">
+      ① 单卡短对话到 13.4 请求/秒就满了，加并发只增加排队；<br>
+      ② 多轮场景前缀缓存收益很大，但必须区分冷启动和热缓存；<br>
+      ③ 长上下文主要受显存和读入速度限制，显存不足时系统先排队。
+    </div></div>
+    <div class="card"><h3>这些数字可以直接用</h3><div class="sub" style="line-height:1.7">
+      短对话：13.4 请求/秒 · 首字 0.94 秒 · 整句 99% 5.48 秒<br>
+      工具调用：1.91 请求/秒 · 首字 43.8 毫秒 · 缓存命中 97.8%<br>
+      长上下文：8.11 请求/秒 · 首字 62.7 毫秒
+    </div></div>
+  </div>
+  <div class="banner" style="margin-top:16px">原始逐条结果在仓库 results/ 下，口径与细节在 docs/experiments_summary_20261108.md。</div>
+  <div class="pageno">9 / 9</div>
+</section>
+
+</div>
+<script>
+  const slides=[...document.querySelectorAll('.slide')];
+  let cur=Math.max(0, Math.min(slides.length-1, (parseInt(location.hash.replace('#',''),10)||1)-1));
+  const progress=document.getElementById('progress');
+  function show(n){
+    cur=Math.max(0,Math.min(slides.length-1,n));
+    slides.forEach((s,i)=>s.classList.toggle('active',i===cur));
+    progress.style.width=((cur+1)/slides.length*100)+'%';
+    history.replaceState(null,'','#'+(cur+1));
+  }
+  function fit(){
+    const s=Math.min(innerWidth/1280, innerHeight/720);
+    document.getElementById('stage').style.setProperty('--s', s);
+  }
+  addEventListener('resize',fit); fit(); show(cur);
+  addEventListener('keydown',e=>{
+    if(['ArrowRight','ArrowDown',' ','PageDown','Enter'].includes(e.key)){e.preventDefault();show(cur+1);}
+    if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();show(cur-1);}
+    if(e.key==='Home')show(0);
+    if(e.key==='End')show(slides.length-1);
+    if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();}
+    if(e.key==='p'||e.key==='P'){print();}
+  });
+  addEventListener('click',e=>{ if(e.target.closest('a'))return; show(cur + (e.clientX>innerWidth*0.6?1:-1)); });
+  let tx=null;
+  addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
+  addEventListener('touchend',e=>{ if(tx===null)return; const dx=e.changedTouches[0].clientX-tx; if(Math.abs(dx)>40) show(cur+(dx<0?1:-1)); tx=null; },{passive:true});
+</script>
+</body>
+</html>

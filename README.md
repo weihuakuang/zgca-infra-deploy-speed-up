@@ -13,7 +13,8 @@ openevolve 就是让AI这种智能体自动设计优化的时候可以参考上�
 - [启动运行方案（LLM · Qwen3-8B · 首周）](docs/run_plan.md) —— 结论、机器分配、D0–D5 步骤、验收标准与风险预案
 - [汇报文档（2026-11-09）](reports/首周进展汇报_20261109.docx) —— 面向非专业听众的两页说明（[Markdown 版](reports/首周进展汇报_20261109.md)）
 - [已有实验结果（2026-11-09）](reports/已有实验结果_20261109.html) —— 只列已完成实验的结果汇总，网页版（[PDF](reports/已有实验结果_20261109.pdf) / [docx](reports/已有实验结果_20261109.docx) / [Markdown](reports/已有实验结果_20261109.md)）
-- [汇报幻灯片（2026-11-09）](reports/deck_20261109.html) —— HTML 幻灯片（← → 翻页 / F 全屏 / P 打印）；PDF 版：[deck_20261109.pdf](reports/deck_20261109.pdf)
+- [汇报幻灯片（2026-11-09）](reports/deck_20261109.html) —— 进展汇报 13 页（含背景/计划）；PDF 版：[deck_20261109.pdf](reports/deck_20261109.pdf)
+- [结果幻灯片（2026-11-09）](reports/results_slides_20261109.html) —— 只放已完成的实验结果，9 页（← → 翻页 / F 全屏 / P 打印）；PDF 版：[results_slides_20261109.pdf](reports/results_slides_20261109.pdf)
 - [实验总览（2026-11-08）](docs/experiments_summary_20261108.md) —— 所有实验结果一页汇总（建议先读）
 - [首周基线报告 v1.1](docs/baseline_v1.md) —— 两类负载实测数据、结论、限制与复现命令
 - [实验：冷启动 TTFT + prefix caching 开/关](docs/exp_20261108_prefix_cache.md) —— 多轮工具调用下 15.5× TTFT 收益与冷启动记账口径
