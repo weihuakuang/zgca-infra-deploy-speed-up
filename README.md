@@ -11,6 +11,7 @@ openevolve 就是让AI这种智能体自动设计优化的时候可以参考上�
 ## 文档索引
 
 - [启动运行方案（LLM · Qwen3-8B · 首周）](docs/run_plan.md) —— 结论、机器分配、D0–D5 步骤、验收标准与风险预案
+- [汇报文档（2026-11-09）](reports/首周进展汇报_20261109.docx) —— 面向非专业听众的两页说明（[Markdown 版](reports/首周进展汇报_20261109.md)）
 - [汇报幻灯片（2026-11-09）](reports/deck_20261109.html) —— HTML 幻灯片（← → 翻页 / F 全屏 / P 打印）；PDF 版：[deck_20261109.pdf](reports/deck_20261109.pdf)
 - [实验总览（2026-11-08）](docs/experiments_summary_20261108.md) —— 所有实验结果一页汇总（建议先读）
 - [首周基线报告 v1.1](docs/baseline_v1.md) —— 两类负载实测数据、结论、限制与复现命令
