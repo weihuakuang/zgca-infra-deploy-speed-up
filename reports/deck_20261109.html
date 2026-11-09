@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Qwen3-8B 部署中间层基准 · 首周进展汇报（2026-11-09）</title>
+<style>
+  :root{
+    --bg:#eef2f7; --ink:#0f172a; --muted:#5b6b82; --line:#d7e0ea;
+    --card:#ffffff; --blue:#2563eb; --blue-2:#dbeafe; --green:#059669; --green-2:#d1fae5;
+    --amber:#d97706; --amber-2:#fef3c7; --red:#dc2626; --red-2:#fee2e2; --violet:#7c3aed; --violet-2:#ede9fe;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;}
+  body{overflow:hidden}
+  #stage{width:1280px;height:720px;position:absolute;left:50%;top:50%;
+    transform-origin:center center;transform:translate(-50%,-50%) scale(var(--s,1));}
+  .slide{position:absolute;inset:0;background:var(--card);border-radius:10px;
+    box-shadow:0 10px 40px rgba(15,23,42,.16);padding:46px 60px 54px;display:none;overflow:hidden}
+  .slide.active{display:block}
+  h1{font-size:44px;line-height:1.15;margin:0 0 10px;letter-spacing:-.5px}
+  h2{font-size:30px;margin:0 0 6px;letter-spacing:-.3px}
+  .kicker{color:var(--muted);font-size:14px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px}
+  .lede{font-size:19px;color:var(--muted);line-height:1.5}
+  .banner{margin:14px 0 18px;padding:12px 16px;border-radius:8px;background:var(--blue-2);
+    border-left:5px solid var(--blue);font-size:19px;font-weight:650}
+  .banner.green{background:var(--green-2);border-left-color:var(--green)}
+  .banner.amber{background:var(--amber-2);border-left-color:var(--amber)}
+  .banner.red{background:var(--red-2);border-left-color:var(--red)}
+  .cols{display:grid;gap:22px}
+  .c2{grid-template-columns:1fr 1fr}
+  .c3{grid-template-columns:1fr 1fr 1fr}
+  .c-37{grid-template-columns:37fr 63fr}
+  .c-63{grid-template-columns:63fr 37fr}
+  .card{border:1px solid var(--line);border-radius:9px;padding:16px 18px;background:#fbfdff}
+  .card h3{margin:0 0 6px;font-size:17px;color:var(--muted);font-weight:600}
+  .big{font-size:40px;font-weight:750;letter-spacing:-.5px;line-height:1.05}
+  .big small{font-size:16px;font-weight:600;color:var(--muted);letter-spacing:0}
+  .sub{font-size:14px;color:var(--muted);margin-top:6px;line-height:1.45}
+  table{border-collapse:collapse;width:100%;font-size:15.5px}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.hl td{background:#f2f7ff}
+  ul{margin:8px 0 0;padding-left:22px;font-size:17.5px;line-height:1.62}
+  li{margin:7px 0}
+  .pill{display:inline-block;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;
+    background:var(--blue-2);color:var(--blue);margin-right:6px}
+  .pill.g{background:var(--green-2);color:var(--green)}
+  .pill.a{background:var(--amber-2);color:#92400e}
+  .pill.r{background:var(--red-2);color:var(--red)}
+  .pill.v{background:var(--violet-2);color:var(--violet)}
+  .note{position:absolute;left:60px;right:60px;bottom:18px;font-size:12.5px;color:var(--muted);line-height:1.5}
+  .pageno{position:absolute;right:24px;bottom:14px;font-size:12px;color:#94a3b8}
+  .brand{position:absolute;left:60px;bottom:14px;font-size:12px;color:#94a3b8;letter-spacing:.08em}
+  .bar-row{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:13.5px}
+  .bar-label{width:104px;color:var(--muted);text-align:right;flex:none}
+  .bar-track{flex:1;height:20px;background:#f1f5f9;border-radius:5px;overflow:hidden;position:relative}
+  .bar-fill{height:100%;border-radius:5px;background:linear-gradient(90deg,#60a5fa,#2563eb)}
+  .bar-fill.g{background:linear-gradient(90deg,#34d399,#059669)}
+  .bar-fill.a{background:linear-gradient(90deg,#fbbf24,#d97706)}
+  .bar-fill.r{background:linear-gradient(90deg,#f87171,#dc2626)}
+  .bar-val{width:132px;white-space:nowrap;font-variant-numeric:tabular-nums;color:#334155;font-weight:600;flex:none}
+  .legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin-top:8px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+  .timeline{display:flex;gap:10px;align-items:flex-start;margin-top:6px}
+  .tl{flex:1;border-top:3px solid var(--line);padding-top:10px;font-size:13px;color:var(--muted)}
+  .tl.done{border-top-color:var(--green)} .tl.part{border-top-color:var(--amber)} .tl.todo{border-top-color:#cbd5e1}
+  .tl b{display:block;color:var(--ink);font-size:14px;margin-bottom:3px}
+  .quote{font-size:19px;line-height:1.55;color:#1e293b}
+  .foot{position:absolute;left:60px;right:60px;bottom:44px;font-size:12px;color:#94a3b8}
+  .kbd{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#f1f5f9;border:1px solid var(--line);
+    border-radius:4px;padding:1px 5px;color:#475569}
+  #progress{position:fixed;left:0;top:0;height:3px;background:var(--blue);width:0;z-index:9;transition:width .18s}
+  #hint{position:fixed;right:14px;top:10px;font-size:11px;color:#94a3b8;z-index:9}
+  @page{size:13.333in 7.5in;margin:0}
+  @media print{
+    html,body{background:#fff;overflow:visible}
+    #stage{position:static;transform:none;width:auto;height:auto}
+    .slide{position:relative;display:block !important;page-break-after:always;box-shadow:none;border-radius:0;
+      width:1280px;height:720px;margin:0 auto}
+    #progress,#hint{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="hint">← → 翻页 · <span class="kbd">F</span> 全屏 · <span class="kbd">P</span> 打印</div>
+<div id="stage">
+
+<!-- 1 封面 -->
+<section class="slide active">
+  <div class="kicker">模型部署中间层优化基准 · LLM 方向</div>
+  <h1>Qwen3-8B 部署中间层基准<br>首周进展汇报</h1>
+  <p class="lede" style="margin-top:18px;max-width:860px">
+    统一数据 / 评测入口 / 插桩已跑通，两类负载基线可复现；<br>
+    本周补齐真实轨迹（τ-bench、SWE-bench）与起点代码边界，下一步进入三类方法对比。
+  </p>
+  <div class="cols c3" style="margin-top:26px">
+    <div class="card"><h3>基线</h3><div class="big">13.4<small> req/s</small></div><div class="sub">single A100-80G · 1,720 tok/s<br>short_chat 饱和点</div></div>
+    <div class="card"><h3>缓存收益</h3><div class="big">15.5×</div><div class="sub">TTFT 59ms vs 关缓存 922ms<br>多轮工具调用 · 命中 99.3%</div></div>
+    <div class="card"><h3>接口自测</h3><div class="big">4 / 5</div><div class="sub">保真 / 时序 / 故障 / 开销 通过<br>跨适配器引擎级待接</div></div>
+  </div>
+  <div class="brand">2026-11-09 · 汇报人：LLM 方向负责人</div>
+  <div class="pageno">1 / 13</div>
+</section>
+
+<!-- 2 任务与范围 -->
+<section class="slide">
+  <div class="kicker">任务</div>
+  <h2>我们在比什么、我负责什么</h2>
+  <div class="banner">模型与质量固定，只允许改「部署中间层」：KV 缓存、多级缓存、分页、CPU/GPU 搬运、调度、压缩。</div>
+  <div class="cols c2">
+    <div>
+      <h3 style="color:var(--muted);font-size:16px;margin:0 0 8px">三类方法 · 同一硬件/数据/10h 预算</h3>
+      <ul>
+        <li><b>人工调参</b>：在候选空间内搜索、冻结</li>
+        <li><b>Codex</b>：统一提示词，自主分析/改代码/做实验</li>
+        <li><b>自研智能体</b>：加瓶颈诊断、代价估计、策略生成、验证、历史记录</li>
+      </ul>
+      <p class="sub" style="margin-top:10px">目标：在「任务类型 × 请求分布」上配对比较，看自研智能体是否优于 Codex（配对自助法 95% CI 下界 &gt; 0）。</p>
+    </div>
+    <div>
+      <h3 style="color:var(--muted);font-size:16px;margin:0 0 8px">我的范围</h3>
+      <ul>
+        <li>LLM 方向：<b>Qwen3-8B</b> 的部署基线</li>
+        <li>兼管公共组件：<b>评测入口 + 插桩层</b></li>
+        <li>首周目标：vLLM 跑通 + 高并发短对话 / 智能体工具调用两类基线</li>
+      </ul>
+      <div class="banner green" style="margin-top:12px">首周目标：<b>已完成</b>，且额外补齐真实轨迹与接口自测。</div>
+    </div>
+  </div>
+  <div class="note">来源：README（组内分工）、模型部署中间层优化基准_研究实施计划.docx</div>
+  <div class="pageno">2 / 13</div>
+</section>
+
+<!-- 3 进展总览 -->
+<section class="slide">
+  <div class="kicker">进展</div>
+  <h2>整体进度：首周 100%，基准交付物约 40%</h2>
+  <div class="cols c3" style="margin-top:8px">
+    <div class="card"><h3>README 首周两件事</h3><div class="big" style="color:var(--green)">100%</div><div class="sub">跑通 + 两类基线 + 可汇报</div></div>
+    <div class="card"><h3>交付物一：统一基准</h3><div class="big" style="color:var(--amber)">~40%</div><div class="sub">数据/接口/评分 三块分别 60/70/25%</div></div>
+    <div class="card"><h3>交付物二：自研智能体</h3><div class="big" style="color:var(--red)">0%</div><div class="sub">仅完成 OpenEvolve 调研</div></div>
+  </div>
+  <div class="timeline" style="margin-top:22px">
+    <div class="tl done"><b>环境与基线</b>54153/29886 双机<br>short_chat / agent_tool</div>
+    <div class="tl done"><b>评测入口</b>schema / 回放 / 适配器<br>插桩 / 结果 / 报告</div>
+    <div class="tl done"><b>实验</b>冷启动 / 缓存 / 扫参<br>长上下文 / 开销</div>
+    <div class="tl done"><b>真实轨迹</b>τ-bench 20×3<br>SWE-bench 50+10</div>
+    <div class="tl part"><b>起点代码</b>engine/ 策略层 ✅<br>vLLM 分支：推迟</div>
+    <div class="tl todo"><b>三类方法对比</b>脚手架未开始<br>下一个里程碑</div>
+  </div>
+  <div class="banner" style="margin-top:20px">结论：可以开始做「中间层优化对比」了——靶子、入口、守卫、插桩都已就绪。</div>
+  <div class="pageno">3 / 13</div>
+</section>
+
+<!-- 4 环境 -->
+<section class="slide">
+  <div class="kicker">环境</div>
+  <h2>机器、模型与服务配置</h2>
+  <div class="cols c-63">
+    <div>
+      <table>
+        <tr><th>机器</th><th>GPU / 引擎</th><th>用途</th></tr>
+        <tr class="hl"><td><b>54153</b></td><td>2×A100-80G · vLLM <b>0.30.0</b></td><td>主实验：基线、扫参、τ-bench</td></tr>
+        <tr><td>29886</td><td>1×A100-80G · vLLM 0.16.0</td><td>备份：插桩开销、跨适配器、SWE</td></tr>
+        <tr><td>29139</td><td>2×A100（各剩 43.9G）· 0.22 + LMCache</td><td>第二阶段：多级缓存</td></tr>
+      </table>
+      <p class="sub" style="margin-top:10px">权重：Qwen3-8B（ModelScope，bf16，16G）；服务：8000 短对话（8K） / 8001 工具调用（32K）；KV 池 50.4 GiB ≈ 366K token。</p>
+    </div>
+    <div>
+      <div class="card"><h3>基线服务参数</h3>
+        <table style="font-size:14px">
+          <tr><td>max-model-len</td><td class="num">8192 / 32768</td></tr>
+          <tr><td>max-num-seqs</td><td class="num">64 / 16</td></tr>
+          <tr><td>batched tokens</td><td class="num">8192</td></tr>
+          <tr><td>block size</td><td class="num">16 / 64</td></tr>
+          <tr><td>prefix caching</td><td class="num">开</td></tr>
+          <tr><td>gpu mem util</td><td class="num">0.85</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="note">口径：贪心（temperature=0）、固定 128 输出 token、ignore_eos；每配置 3 次取中位。</div>
+  <div class="pageno">4 / 13</div>
+</section>
+
+<!-- 5 基线结果 -->
+<section class="slide">
+  <div class="kicker">结果 1 · 基线</div>
+  <h2>三类真实负载的基线（可复现）</h2>
+  <table style="margin-top:6px">
+    <tr><th>负载</th><th>数据</th><th class="num">并发</th><th class="num">请求/s</th><th class="num">输出 tok/s</th><th class="num">TTFT p50</th><th class="num">E2E p99</th></tr>
+    <tr class="hl"><td><b>short_chat</b></td><td>ShareGPT 1000 条 + BurstGPT 到达</td><td class="num">64</td><td class="num"><b>13.42</b></td><td class="num"><b>1,717</b></td><td class="num">0.94 s</td><td class="num">5.48 s</td></tr>
+    <tr><td>short_chat</td><td>同上</td><td class="num">256</td><td class="num">13.42</td><td class="num">1,718</td><td class="num">14.88 s</td><td class="num">20.90 s</td></tr>
+    <tr class="hl"><td><b>agent_tool</b></td><td>τ-bench 真实任务 20×3 轮</td><td class="num">8</td><td class="num"><b>1.91</b></td><td class="num"><b>245</b></td><td class="num"><b>43.8 ms</b></td><td class="num">1.54 s</td></tr>
+    <tr class="hl"><td><b>long_context</b></td><td>SWE-bench Verified issue 50 条</td><td class="num">16</td><td class="num"><b>8.11</b></td><td class="num"><b>1,038</b></td><td class="num"><b>62.7 ms</b></td><td class="num">1.62 s</td></tr>
+    <tr><td>long_context</td><td>最长 10 条（2.8K–7.8K token）</td><td class="num">4</td><td class="num">2.10</td><td class="num">269</td><td class="num">54.4 ms</td><td class="num">1.72 s</td></tr>
+  </table>
+  <div class="banner green" style="margin-top:16px">数字口径：short_chat / agent_tool 在 54153（vLLM 0.30）；SWE issue 在 29886（vLLM 0.16，绝对数不可与 54153 横比）。</div>
+  <div class="cols c3" style="margin-top:18px">
+    <div class="card"><h3>复现性</h3><div class="sub" style="font-size:14px">short_chat 同配置 3 次：<br>吞吐 CV <b>0.21%</b>、TTFT CV <b>0.79%</b></div></div>
+    <div class="card"><h3>真实数据</h3><div class="sub" style="font-size:14px">τ-bench 20 任务 × 3 轮；<br>SWE-bench 50 条 + 最长 10 条</div></div>
+    <div class="card"><h3>口径</h3><div class="sub" style="font-size:14px">每配置 3 次中位、热缓存；<br>引擎版本写死，0.30/0.16 不横比</div></div>
+  </div>
+  <div class="note">源：docs/baseline_v1.md、docs/exp_20261108_tau_bench.md、docs/exp_20261109_swe_bench.md</div>
+  <div class="pageno">5 / 13</div>
+</section>
+
+<!-- 6 饱和点 -->
+<section class="slide">
+  <div class="kicker">结果 2 · 吞吐饱和</div>
+  <h2>并发 64 → 256：吞吐不变，只是排队</h2>
+  <div class="cols c2">
+    <div>
+      <div class="bar-row"><span class="bar-label">C=64</span><div class="bar-track"><div class="bar-fill" style="width:6.3%"></div></div><span class="bar-val">0.94 s</span></div>
+      <div class="bar-row"><span class="bar-label">C=128</span><div class="bar-track"><div class="bar-fill" style="width:37.6%"></div></div><span class="bar-val">5.59 s</span></div>
+      <div class="bar-row"><span class="bar-label">C=256</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">14.88 s</span></div>
+      <div class="legend"><span><i style="background:#2563eb"></i>TTFT p50（越短越好）</span></div>
+      <p class="sub" style="margin-top:12px">同一 trace、同一服务：并发从 64 提到 256，吞吐稳定在 13.4 req/s，TTFT 却被排队拉长 16 倍。</p>
+    </div>
+    <div>
+      <div class="card" style="text-align:center"><h3>吞吐（输出 tok/s）</h3>
+        <div class="big" style="color:var(--blue)">1,717 → 1,725 → 1,718</div>
+        <div class="sub">C=64 / 128 / 256，差异 &lt; 0.5%（噪声内）</div>
+      </div>
+      <div class="banner amber" style="margin-top:16px">短对话的瓶颈是<b>引擎计算</b>，不是入口调度；中间层优化要盯「同等吞吐下的尾延迟」。</div>
+    </div>
+  </div>
+  <div class="cols c2" style="margin-top:18px">
+    <div class="card"><h3>同一组数据的三个视角</h3>
+      <table style="font-size:14px">
+        <tr><th class="num">并发</th><th class="num">请求/s</th><th class="num">TTFT p50</th><th class="num">E2E p99</th></tr>
+        <tr><td class="num">64</td><td class="num">13.42</td><td class="num">0.94 s</td><td class="num">5.48 s</td></tr>
+        <tr><td class="num">128</td><td class="num">13.48</td><td class="num">5.59 s</td><td class="num">11.19 s</td></tr>
+        <tr><td class="num">256</td><td class="num">13.42</td><td class="num">14.88 s</td><td class="num">20.90 s</td></tr>
+      </table>
+    </div>
+    <div class="card"><h3>对中间层的含义</h3><div class="sub" style="font-size:14px">
+      ① 吞吐已封顶，继续堆并发只换排队；<br>
+      ② 优化目标应是「同吞吐下的 TTFT/尾延迟」；<br>
+      ③ 调度、批组成、KV 复用都属于这一类战场。
+    </div></div>
+  </div>
+  <div class="note">源：results/server_54153/short_chat（3 次中位）</div>
+  <div class="pageno">6 / 13</div>
+</section>
+
+<!-- 7 prefix caching -->
+<section class="slide">
+  <div class="kicker">结果 3 · 缓存</div>
+  <h2>prefix caching：多轮工具调用的量级收益</h2>
+  <div class="bar-row"><span class="bar-label">热缓存</span><div class="bar-track"><div class="bar-fill g" style="width:6.4%"></div></div><span class="bar-val">59.3 ms</span></div>
+  <div class="bar-row"><span class="bar-label">冷启动首跑</span><div class="bar-track"><div class="bar-fill a" style="width:77.7%"></div></div><span class="bar-val">716.6 ms</span></div>
+  <div class="bar-row"><span class="bar-label">关闭缓存</span><div class="bar-track"><div class="bar-fill r" style="width:100%"></div></div><span class="bar-val">922.0 ms</span></div>
+  <div class="legend"><span><i style="background:#059669"></i>热</span><span><i style="background:#d97706"></i>冷启动</span><span><i style="background:#dc2626"></i>关闭</span></div>
+  <div class="cols c3" style="margin-top:16px">
+    <div class="card"><h3>TTFT</h3><div class="big" style="color:var(--green)">15.5×</div><div class="sub">59.3ms vs 922ms</div></div>
+    <div class="card"><h3>E2E p99</h3><div class="big" style="color:var(--green)">3.0×</div><div class="sub">2.10s vs 6.30s</div></div>
+    <div class="card"><h3>前缀命中</h3><div class="big" style="color:var(--green)">99.3%</div><div class="sub">316k / 319k token</div></div>
+  </div>
+  <div class="banner amber" style="margin-top:14px">冷启动必须单独记账：首跑 TTFT 是热稳态的 ~12×；对比实验必须固定预热策略。</div>
+  <div class="card" style="margin-top:16px"><h3>按轮次 TTFT p50（ms）</h3>
+    <table style="font-size:14px">
+      <tr><th>条件</th><th class="num">t1（4K）</th><th class="num">t2（8K）</th><th class="num">t3（12K）</th></tr>
+      <tr><td>热缓存</td><td class="num">59.7</td><td class="num">59.0</td><td class="num">62.6</td></tr>
+      <tr><td>冷启动首跑</td><td class="num">558</td><td class="num">722</td><td class="num">718</td></tr>
+      <tr><td>关闭缓存</td><td class="num">670</td><td class="num">977</td><td class="num">1,646</td></tr>
+    </table>
+  </div>
+  <div class="note">源：docs/exp_20261108_prefix_cache.md（54153，agent_tool，C=8）</div>
+  <div class="pageno">7 / 13</div>
+</section>
+
+<!-- 8 参数扫参 -->
+<section class="slide">
+  <div class="kicker">结果 4 · 参数</div>
+  <h2>参数调优空间：在取舍，不在吞吐</h2>
+  <div class="cols c2">
+    <div>
+      <h3 style="color:var(--muted);font-size:15px;margin:0 0 8px">batched-tokens：TTFT ↔ ITL</h3>
+      <table style="font-size:14px">
+        <tr><th class="num">batched</th><th class="num">TTFT p50</th><th class="num">ITL</th><th class="num">E2E p99</th></tr>
+        <tr><td class="num">2048</td><td class="num">401 ms</td><td class="num">35.4 ms</td><td class="num">7.05 s</td></tr>
+        <tr><td class="num">4096</td><td class="num">707 ms</td><td class="num">32.0 ms</td><td class="num">6.67 s</td></tr>
+        <tr class="hl"><td class="num">8192</td><td class="num">956 ms</td><td class="num">29.6 ms</td><td class="num">5.49 s</td></tr>
+        <tr><td class="num">16384</td><td class="num">1,676 ms</td><td class="num">23.7 ms</td><td class="num">5.66 s</td></tr>
+      </table>
+      <p class="sub" style="margin-top:8px">8192 是 E2E p99 的平衡点；基线选得合理。</p>
+    </div>
+    <div>
+      <h3 style="color:var(--muted);font-size:15px;margin:0 0 8px">其它两维</h3>
+      <ul style="font-size:16px">
+        <li><b>block-size 16–128</b>：无差异（±1.5% 噪声），仅显存 69.1→68.4 GB</li>
+        <li><b>max-num-seqs</b>：C=64 时 64 是拐点；32/48 掉到 10.3/12.3 req/s，128 无增益</li>
+        <li><b>seqs 越小</b>单请求 ITL 越好（17.9ms @32），代价是排队与尾延迟</li>
+      </ul>
+      <div class="banner" style="margin-top:12px">结论：现有基线参数已接近这套负载的最优点；后续优化要拿「13.42 req/s + TTFT 0.95s + E2E p99 5.49s」当靶子。</div>
+    </div>
+  </div>
+  <div style="margin-top:16px">
+    <h3 style="color:var(--muted);font-size:15px;margin:0 0 6px">TTFT 与 ITL 的取舍（同一组扫参）</h3>
+    <div class="bar-row"><span class="bar-label">2048</span><div class="bar-track"><div class="bar-fill a" style="width:24%"></div></div><span class="bar-val">401ms / 35.4ms</span></div>
+    <div class="bar-row"><span class="bar-label">4096</span><div class="bar-track"><div class="bar-fill a" style="width:42%"></div></div><span class="bar-val">707ms / 32.0ms</span></div>
+    <div class="bar-row"><span class="bar-label">8192</span><div class="bar-track"><div class="bar-fill a" style="width:57%"></div></div><span class="bar-val">956ms / 29.6ms</span></div>
+    <div class="bar-row"><span class="bar-label">16384</span><div class="bar-track"><div class="bar-fill a" style="width:100%"></div></div><span class="bar-val">1,676ms / 23.7ms</span></div>
+    <div class="legend"><span><i style="background:#d97706"></i>左：TTFT（越长越差）</span><span>右值：TTFT / ITL</span></div>
+  </div>
+  <div class="note">源：docs/exp_20261108_param_sweep.md（54153，short_chat C=64）</div>
+  <div class="pageno">8 / 13</div>
+</section>
+
+<!-- 9 长上下文 -->
+<section class="slide">
+  <div class="kicker">结果 5 · 长上下文</div>
+  <h2>长上下文：prefill 瓶颈，KV 容量被准入排队吸收</h2>
+  <div class="cols c2">
+    <div>
+      <table style="font-size:14px">
+        <tr><th>场景</th><th class="num">需求 vs 池</th><th class="num">吞吐</th><th class="num">TTFT p50</th></tr>
+        <tr><td>16×28.7K 合成</td><td class="num">459K vs 368K</td><td class="num">357 tok/s</td><td class="num">641 ms</td></tr>
+        <tr><td>SWE 50 条真实</td><td class="num">p50 340 token</td><td class="num">1,038 tok/s</td><td class="num">63 ms</td></tr>
+        <tr><td>SWE 最长 10 条</td><td class="num">p50 2.8K / max 7.8K</td><td class="num">269 tok/s</td><td class="num">54 ms</td></tr>
+      </table>
+      <div class="banner green" style="margin-top:14px">超池 25% 仍 <b>0 失败、0 抢占</b>：vLLM V1 用准入排队吸收，不驱逐；代价是排队与完成时间。</div>
+    </div>
+    <div>
+      <div class="card" style="text-align:center"><h3>长上下文吞吐</h3>
+        <div class="big" style="color:var(--amber)">≈ 1/5</div>
+        <div class="sub">357 tok/s（28K） vs 1,717 tok/s（短对话）</div>
+      </div>
+      <div class="banner" style="margin-top:14px">长 prompt 的代价主要在<b>完成时间与 KV 容量</b>，不在 TTFT——A100 上 8B 的 prefill 约 50–60K tok/s。</div>
+    </div>
+  </div>
+  <div class="cols c2" style="margin-top:16px">
+    <div class="card"><h3>为什么 0 抢占</h3><div class="sub" style="font-size:14px">V1 按 token 预算准入：已准入集合没超过 KV 池时，等待请求只排队、不驱逐；本实验需求虽超池 25%，运行中集合始终未越界。</div></div>
+    <div class="card"><h3>对中间层的含义</h3><div class="sub" style="font-size:14px">缓存/卸载的收益要靠「持续会话、更长输出、或压缩 KV 池」才显形；报告必须同时给 TTFT p99 与请求完成时间，不能只看吞吐。</div></div>
+  </div>
+  <div class="note">源：docs/exp_20261108_long_context.md（54153/0.30）、docs/exp_20261109_swe_bench.md（29886/0.16）</div>
+  <div class="pageno">9 / 13</div>
+</section>
+
+<!-- 10 接口自测 -->
+<section class="slide">
+  <div class="kicker">结果 6 · 评测入口</div>
+  <h2>接口自测：5 项过 4 项</h2>
+  <table style="margin-top:4px">
+    <tr><th>#</th><th>项</th><th>阈值</th><th>结果</th><th class="num">状态</th></tr>
+    <tr class="hl"><td>1</td><td>内容保真（往返）</td><td>100% 一致</td><td>1,060/1,060 条，字段差异 0、哈希不符 0</td><td class="num"><span class="pill g">PASS</span></td></tr>
+    <tr class="hl"><td>2</td><td>时序（1 万条回放）</td><td>P99 ≤ 1 ms</td><td><b>P99 0.498 ms</b>；0 失败、19.93 req/s</td><td class="num"><span class="pill g">PASS</span></td></tr>
+    <tr><td>3</td><td>跨适配器可复现</td><td>3 个适配器、CV ≤ 3%</td><td>2 个传输实现：串行输出一致、CV 0.01–2.34%；并发输出漂移属引擎批组成；引擎级第 3 适配器阻塞</td><td class="num"><span class="pill a">部分</span></td></tr>
+    <tr class="hl"><td>4</td><td>错误检测</td><td>故障 100% 检出归因</td><td>OOM / TIMEOUT / DROP / 依赖违例 / 乱序 / 工具结果篡改 / KV 篡改 = <b>8/8</b></td><td class="num"><span class="pill g">PASS</span></td></tr>
+    <tr class="hl"><td>5</td><td>插桩额外开销</td><td>时延 ≤2%、内存 ≤1GB</td><td><b>+0.17%</b>、<b>+19.1 MB</b></td><td class="num"><span class="pill g">PASS</span></td></tr>
+  </table>
+  <div class="banner amber" style="margin-top:14px">"输出一致"不能按裸文本哈希在连续批处理下判：同一 prompt 串行 5 次完全一致，16 并发下即使 batch-invariant（0.16）仍漂移 → 需固定批组成或用完整 batch-invariant 引擎。</div>
+  <div class="cols c3" style="margin-top:18px">
+    <div class="card"><h3>数据规模</h3><div class="sub" style="font-size:14px">1,060 条往返、1 万条时序回放、8 类故障注入</div></div>
+    <div class="card"><h3>可复现</h3><div class="sub" style="font-size:14px">bench/scripts/selftest_*.py；结果在 results/exp_20261108_timing</div></div>
+    <div class="card"><h3>门禁含义</h3><div class="sub" style="font-size:14px">#1/#2/#5 不过 → 基线数字不得对外；#4 不过 → 失败归因不可信</div></div>
+  </div>
+  <div class="note">源：docs/selftest_20261108_interfaces.md、docs/exp_20261108_cross_adapter.md</div>
+  <div class="pageno">10 / 13</div>
+</section>
+
+<!-- 11 起点代码 -->
+<section class="slide">
+  <div class="kicker">结果 7 · 起点代码</div>
+  <h2>可改区 / 只读区已钉死，冻结校验在服务器生效</h2>
+  <div class="cols c2">
+    <div>
+      <table style="font-size:14px">
+        <tr><th>区域</th><th>可改</th><th>校验</th></tr>
+        <tr class="hl"><td>engine/middleware/**（policy.py 除外）</td><td>✅</td><td>白名单</td></tr>
+        <tr class="hl"><td>configs/engine/**</td><td>✅</td><td>白名单</td></tr>
+        <tr><td>bench/**、data/**、configs/taskspec/**</td><td>❌</td><td>冻结 sha256</td></tr>
+        <tr><td>engine/runtime/**、policy.py</td><td>❌</td><td>冻结 sha256</td></tr>
+      </table>
+      <p class="sub" style="margin-top:10px">策略可表达 7 类中间层任务中的 <b>5 类</b>（block、seqs/batched、prefix caching、kv-transfer、offloading、精度）；剩 2 类需 vLLM 源码分支（fork 计划已写）。</p>
+    </div>
+    <div>
+      <div class="card"><h3>守卫自测</h3>
+        <ul style="font-size:15px;margin:0;padding-left:18px">
+          <li>冻结清单 <b>44 个文件</b>，篡改 .py / .sh 均检出</li>
+          <li>篡改后启动 → <b>拒绝运行（exit 2）</b></li>
+          <li>白名单 6 组用例全对；策略 → argv 正确</li>
+          <li>54153 / 29886 均按仓库布局镜像部署</li>
+        </ul>
+      </div>
+      <div class="banner green" style="margin-top:14px">起点代码（策略层）+ 守卫 = 三类方法可以开始提交方案了。</div>
+    </div>
+  </div>
+  <div class="note">源：docs/start_code_20261108.md、configs/freeze_manifest.json</div>
+  <div class="pageno">11 / 13</div>
+</section>
+
+<!-- 12 风险与差距 -->
+<section class="slide">
+  <div class="kicker">风险与差距</div>
+  <h2>还缺什么、什么会挡住我们</h2>
+  <div class="cols c2">
+    <div>
+      <h3 style="color:var(--muted);font-size:15px">缺口（按优先级）</h3>
+      <ul style="font-size:16px">
+        <li><b>三类方法对比</b>：10h 预算、提交冻结、几何平均 + 配对自助法 未实现</li>
+        <li><b>vLLM 源码分支</b>：KV block manager / 拷贝重叠 / CPU 计算切换 需要 fork</li>
+        <li><b>KV 驱逐</b>：超池 25% 也未触发，需要更长输出/持续会话/压池</li>
+        <li><b>引擎级第 3 适配器</b>：无 SGLang；LMCache 仅在 29139 且无权重/网络</li>
+        <li><b>VLM/VLA</b>：键名冻结、taskspec、适配器待与另两位对齐</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="color:var(--muted);font-size:15px">风险</h3>
+      <ul style="font-size:16px">
+        <li><b>机器共享</b>：54153 被另一项目训练/keepalive 抢占 2 次，服务被外部 SIGTERM 关过一次</li>
+        <li><b>口径混淆</b>：0.30 与 0.16 的数字不能横比；冷/热缓存、batch-invariant 都会改结果</li>
+        <li><b>真实轨迹只到负载层</b>：τ-bench 动作为标注回放、SWE 只借 issue 文本，不做修复评测</li>
+        <li><b>base 权重</b>：语义质量未评估，质量门槛等 Instruct/对齐版</li>
+      </ul>
+    </div>
+  </div>
+  <div class="banner red" style="margin-top:16px">需要协调：固定时间窗（54153）+ 明确 Codex 对照的接入方式 + LLM 测试集交叉保管。</div>
+  <div class="pageno">12 / 13</div>
+</section>
+
+<!-- 13 下一步 -->
+<section class="slide">
+  <div class="kicker">下一步</div>
+  <h2>本周：进入三类方法对比</h2>
+  <div class="cols c3">
+    <div class="card"><h3>1 · 靶子</h3><div class="sub" style="font-size:15px;line-height:1.6">
+      short_chat（13.42 req/s / 0.95s / 5.49s）<br>
+      τ-bench 真实工具调用（1.91 / 43.8ms / 1.54s）<br>
+      SWE 长上下文（8.11 / 62.7ms）<br>
+      <span class="pill" style="margin-top:8px">54153 空出后用 0.30 + 32K 复跑</span>
+    </div></div>
+    <div class="card"><h3>2 · 对比脚手架</h3><div class="sub" style="font-size:15px;line-height:1.6">
+      10h 预算与提交冻结<br>
+      评分：几何平均 + 配对自助法<br>
+      失败归因与成本（token/费用/GPU 小时）<br>
+      <span class="pill v" style="margin-top:8px">先人工基线 vs 自研智能体</span>
+    </div></div>
+    <div class="card"><h3>3 · 中间层实验</h3><div class="sub" style="font-size:15px;line-height:1.6">
+      KV offload（下沉/取回）基线<br>
+      长上下文 28K–32K 驱逐压力<br>
+      LMCache 接入（29139 或 54153）<br>
+      <span class="pill a" style="margin-top:8px">按 5/7 类策略先跑参数级</span>
+    </div></div>
+  </div>
+  <div class="banner" style="margin-top:18px">一句话：首周基线已经可讲；接下来把「三类方法 × 三类负载」的对比跑起来，并补上 vLLM 分支与驱逐压力。</div>
+  <div class="cols c3" style="margin-top:18px">
+    <div class="card" style="border-left:4px solid var(--blue)"><h3>本周交付 1</h3><div class="sub" style="font-size:14px">三类方法对比脚手架（预算/冻结/评分/统计）</div></div>
+    <div class="card" style="border-left:4px solid var(--green)"><h3>本周交付 2</h3><div class="sub" style="font-size:14px">KV offload 下沉/取回基线（无损门禁）</div></div>
+    <div class="card" style="border-left:4px solid var(--amber)"><h3>本周交付 3</h3><div class="sub" style="font-size:14px">54153/0.30 复跑 + 32K 驱逐压力</div></div>
+  </div>
+  <div class="foot">数据与细节：docs/experiments_summary_20261108.md · docs/checklist_20261108.md · docs/start_code_20261108.md</div>
+  <div class="pageno">13 / 13</div>
+</section>
+
+</div>
+<script>
+  const slides=[...document.querySelectorAll('.slide')];
+  let cur=Math.max(0, Math.min(slides.length-1, (parseInt(location.hash.replace('#',''),10)||1)-1));
+  const progress=document.getElementById('progress');
+  function show(n){
+    cur=Math.max(0,Math.min(slides.length-1,n));
+    slides.forEach((s,i)=>s.classList.toggle('active',i===cur));
+    progress.style.width=((cur+1)/slides.length*100)+'%';
+    history.replaceState(null,'','#'+(cur+1));
+  }
+  function fit(){
+    const s=Math.min(innerWidth/1280, innerHeight/720);
+    document.getElementById('stage').style.setProperty('--s', s);
+  }
+  addEventListener('resize',fit); fit(); show(cur);
+  addEventListener('keydown',e=>{
+    if(['ArrowRight','ArrowDown',' ','PageDown','Enter'].includes(e.key)){e.preventDefault();show(cur+1);}
+    if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();show(cur-1);}
+    if(e.key==='Home')show(0);
+    if(e.key==='End')show(slides.length-1);
+    if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();}
+    if(e.key==='p'||e.key==='P'){print();}
+  });
+  addEventListener('click',e=>{ if(e.target.closest('a'))return; show(cur + (e.clientX>innerWidth*0.6?1:-1)); });
+  let tx=null;
+  addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
+  addEventListener('touchend',e=>{ if(tx===null)return; const dx=e.changedTouches[0].clientX-tx; if(Math.abs(dx)>40) show(cur+(dx<0?1:-1)); tx=null; },{passive:true});
+</script>
+</body>
+</html>
