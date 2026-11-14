@@ -34,6 +34,7 @@ __all__ = [
     "GPU_MEM_LIMIT_MIB",
     "gpu_lock",
     "gpu_memory_used_mib",
+    "no_bytecode_env",
     "port_free",
     "preflight",
     "verify_freeze",
@@ -45,6 +46,13 @@ __all__ = [
 # ---------------------------------------------------------------------------
 # 基础探测
 # ---------------------------------------------------------------------------
+def no_bytecode_env() -> dict:
+    """返回禁写 .pyc 的环境；避免 bench/engine 的 __pycache__ 触发冻结误报。"""
+    env = dict(os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    return env
+
+
 def _nvidia_smi() -> Optional[str]:
     return shutil.which("nvidia-smi")
 
@@ -122,7 +130,7 @@ def verify_freeze(root: str = ".") -> Tuple[bool, str]:
            "--root", str(base)]
     try:
         proc = subprocess.run(cmd, cwd=str(base), capture_output=True, text=True,
-                              timeout=FREEZE_TIMEOUT_S)
+                              timeout=FREEZE_TIMEOUT_S, env=no_bytecode_env())
     except FileNotFoundError:
         return False, "找不到 python3，无法执行冻结校验"
     except subprocess.TimeoutExpired:

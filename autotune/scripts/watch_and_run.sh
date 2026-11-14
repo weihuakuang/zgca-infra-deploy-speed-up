@@ -18,4 +18,6 @@ if [[ -f "$ROOT/bench/scripts/env_54153.sh" ]]; then
 fi
 
 cd "$ROOT"
+# 防止 bench/、engine/ 下生成 __pycache__ 被冻结校验误判为新增文件
+export PYTHONDONTWRITEBYTECODE=1
 exec "${ZGCA_VLLM_PY:-python3}" -m autotune.watch "$@"

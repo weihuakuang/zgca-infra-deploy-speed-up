@@ -487,6 +487,7 @@ class Evaluator:
             proc = subprocess.run(
                 cmd, cwd=str(self.repo_root), capture_output=True, text=True,
                 timeout=self.launch_timeout_s,
+                env=runtime_guard.no_bytecode_env(),
             )
         except subprocess.TimeoutExpired:
             return None, cmd, 124, f"engine.runtime.launch 超时（>{self.launch_timeout_s:.0f}s）"
@@ -683,6 +684,7 @@ class Evaluator:
             proc = subprocess.run(
                 cmd, cwd=str(self.repo_root), capture_output=True, text=True,
                 timeout=max(1.0, float(timeout_s)),
+                env=runtime_guard.no_bytecode_env(),
             )
         except subprocess.TimeoutExpired:
             return None, "", f"run_baseline 超时（>{timeout_s:.0f}s）", True
