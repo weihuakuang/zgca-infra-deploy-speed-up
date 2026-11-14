@@ -91,6 +91,13 @@ def _num(value: Any) -> Optional[float]:
         except ValueError:
             return None
         return out if math.isfinite(out) else None
+    # numpy 标量（np.float32/int64）等有 __float__ 的对象
+    if hasattr(value, "__float__"):
+        try:
+            out = float(value)
+        except (TypeError, ValueError):
+            return None
+        return out if math.isfinite(out) else None
     return None
 
 
@@ -327,6 +334,296 @@ def _score(predicted: Dict[str, Any], ref: Dict[str, float]) -> float:
 
 
 # ---------------------------------------------------------------------------
+# v0.5 自迭代：lesson → 强制族 / 冻结维度
+# ---------------------------------------------------------------------------
+MIN_HIGH_CONC_CANDIDATES = 2
+HIGH_CONC_MIN_SEQS = 96
+
+_FIELD_KEYWORDS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
+    ("max_num_seqs", ("max_num_seqs", "num_seqs", "seqs", "concurrency", "并发", "序列")),
+    (
+        "max_num_batched_tokens",
+        ("max_num_batched_tokens", "batched_tokens", "batch_tokens", "batched", "batch"),
+    ),
+    (
+        "gpu_memory_utilization",
+        ("gpu_memory_utilization", "gpu_memory", "memory_util", "gpu_mem", "utilization", "显存"),
+    ),
+    ("enable_prefix_caching", ("enable_prefix_caching", "prefix_caching", "prefix", "前缀")),
+    (
+        "kv_offloading_size_gib",
+        ("kv_offloading_size_gib", "kv_offloading", "offloading", "offload", "卸载"),
+    ),
+    ("block_size", ("block_size", "blocksize", "block", "块大小", "块")),
+)
+
+_NUM_RE = re.compile(r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?")
+
+
+def _detect_field(text: str) -> Optional[str]:
+    low = str(text or "").lower()
+    if not low.strip():
+        return None
+    for name, keywords in _FIELD_KEYWORDS:
+        if any(keyword in low for keyword in keywords):
+            return name
+    return None
+
+
+def _numbers(text: str) -> List[float]:
+    out: List[float] = []
+    for match in _NUM_RE.finditer(str(text or "").replace(",", "")):
+        try:
+            out.append(float(match.group(0)))
+        except ValueError:
+            continue
+    return out
+
+
+def _lesson_value(lesson: Any, key: str, default: Any = None) -> Any:
+    if isinstance(lesson, dict):
+        return lesson.get(key, default)
+    return getattr(lesson, key, default)
+
+
+def _lesson_text(lesson: Any) -> str:
+    parts = [
+        str(_lesson_value(lesson, key) or "")
+        for key in ("condition", "action", "expected_effect")
+    ]
+    return " ".join(part for part in parts if part)
+
+
+def _ceil_choice(values: Sequence[int], target: int) -> int:
+    usable = sorted(int(v) for v in values if int(v) >= int(target))
+    return usable[0] if usable else max(int(v) for v in values)
+
+
+def _forced_entries(lesson: Any) -> List[Any]:
+    raw = _lesson_value(lesson, "forced", None)
+    if isinstance(raw, (dict, str)):
+        return [raw]
+    if isinstance(raw, (list, tuple)):
+        return [item for item in raw if isinstance(item, (dict, str))]
+    return []
+
+
+def _force_requirements(space: Any, lessons: Sequence[Any]) -> Dict[str, Any]:
+    """汇总“强制高并发”要求：space.forced 优先，其次 lesson.forced / 低吞吐族。"""
+    min_count = MIN_HIGH_CONC_CANDIDATES
+    threshold = HIGH_CONC_MIN_SEQS
+    active = False
+
+    forced = getattr(space, "forced", None) if space is not None else None
+    if isinstance(forced, dict) and forced.get("high_concurrency"):
+        active = True
+        min_count = max(1, int(forced.get("min_high_conc_candidates") or min_count))
+        threshold = _ceil_choice(
+            SEQ_COUNTS, max(int(forced.get("min_max_num_seqs") or threshold), HIGH_CONC_MIN_SEQS)
+        )
+
+    for lesson in lessons or []:
+        kind = str(_lesson_value(lesson, "kind", "") or "")
+        text = _lesson_text(lesson)
+        field = _detect_field(text)
+        if kind == "low_throughput_family" and field in (None, "max_num_seqs"):
+            active = True
+            for number in _numbers(text):
+                if number >= MIN_HIGH_CONC_CANDIDATES * 16:
+                    threshold = _ceil_choice(SEQ_COUNTS, max(int(number), HIGH_CONC_MIN_SEQS))
+                    break
+        for entry in _forced_entries(lesson):
+            if isinstance(entry, dict):
+                if entry.get("high_concurrency"):
+                    active = True
+                field_name = str(entry.get("field") or entry.get("name") or "")
+                value = entry.get("value", entry.get("min"))
+                if value is None:
+                    value = entry.get("min_max_num_seqs")
+                if field_name in ("max_num_seqs", "high_concurrency", "") and _num(value) is not None:
+                    active = True
+                    threshold = _ceil_choice(SEQ_COUNTS, max(int(float(value)), HIGH_CONC_MIN_SEQS))
+                if _num(entry.get("min_candidates")) is not None:
+                    min_count = max(1, int(float(entry["min_candidates"])))
+            else:
+                low = str(entry)
+                if "max_num_seqs" in low or "high_conc" in low or "并发" in low:
+                    active = True
+                    numbers = [n for n in _numbers(low) if n >= 32]
+                    if numbers:
+                        threshold = _ceil_choice(SEQ_COUNTS, max(int(max(numbers)), HIGH_CONC_MIN_SEQS))
+
+    return {"active": active, "min_count": min_count, "min_max_num_seqs": threshold}
+
+
+def _frozen_fields(space: Any, lessons: Sequence[Any]) -> set:
+    """冻结维度：Space 的开关状态 + no_effect_dimension lesson。"""
+    frozen = set()
+    if space is not None:
+        getter = getattr(space, "frozen_fields", None)
+        if callable(getter):
+            try:
+                frozen |= {str(name) for name in getter()}
+            except Exception:  # noqa: BLE001
+                pass
+        fields = getattr(space, "fields", None)
+        if isinstance(fields, dict):
+            for name, spec in fields.items():
+                if not isinstance(spec, dict):
+                    continue
+                weights = spec.get("weights")
+                if spec.get("enabled") is False or spec.get("frozen") is True:
+                    frozen.add(str(name))
+                elif isinstance(weights, (list, tuple)) and weights and all(
+                    _num(w) is not None and float(w) <= 0 for w in weights
+                ):
+                    frozen.add(str(name))
+    for lesson in lessons or []:
+        if str(_lesson_value(lesson, "kind", "") or "") == "no_effect_dimension":
+            field = _detect_field(_lesson_text(lesson))
+            if field:
+                frozen.add(field)
+    return frozen
+
+
+def _apply_frozen(policy: Policy, anchor: Policy, frozen: Sequence[str]) -> Policy:
+    """把冻结维度重置成 anchor 的值；不冻结的字段原样保留。"""
+    if not frozen:
+        return policy
+    data = policy.to_dict()
+    base = anchor.to_dict()
+    for name in frozen:
+        if name in data and name in base:
+            data[name] = base[name]
+    return Policy.from_dict(data)
+
+
+def _raise_concurrency(policy: Policy, threshold: int) -> Policy:
+    """lesson 判低并发族无效时，把新候选抬到强制阈值（含 batch 约束）。"""
+    if int(policy.max_num_seqs) >= int(threshold):
+        return policy
+    data = policy.to_dict()
+    data["max_num_seqs"] = int(threshold)
+    data["max_num_batched_tokens"] = max(
+        int(policy.max_num_batched_tokens), int(threshold)
+    )
+    return Policy.from_dict(data)
+
+
+def _forced_high_conc_policies(
+    baseline: Policy, threshold: int
+) -> List[Tuple[Policy, str]]:
+    """确定性的高并发候选池（供 build 补足 min_count）。"""
+    seqs = _ceil_choice(SEQ_COUNTS, threshold)
+    batches = [b for b in BATCH_TOKENS if b >= seqs]
+    batch_hi = max(batches) if batches else max(BATCH_TOKENS)
+    batch_lo = min(max(seqs, 8192), batch_hi)
+    base = baseline.to_dict()
+
+    def make(**overrides: Any) -> Policy:
+        data = dict(base)
+        data.update(overrides)
+        return Policy.from_dict(data)
+
+    raw = [
+        (
+            make(
+                max_num_seqs=seqs,
+                max_num_batched_tokens=batch_lo,
+                gpu_memory_utilization=max(baseline.gpu_memory_utilization, 0.88),
+                enable_prefix_caching=True,
+                kv_offloading_size_gib=0.0,
+            ),
+            f"forced high_conc: seqs={seqs}, batch={batch_lo}（lesson 低吞吐族）",
+        ),
+        (
+            make(
+                block_size=16,
+                max_num_seqs=seqs,
+                max_num_batched_tokens=batch_hi,
+                gpu_memory_utilization=max(baseline.gpu_memory_utilization, 0.90),
+                enable_prefix_caching=True,
+                kv_offloading_size_gib=0.0,
+            ),
+            f"forced high_conc: seqs={seqs}, batch={batch_hi}（吞吐端）",
+        ),
+        (
+            make(
+                max_num_seqs=seqs,
+                max_num_batched_tokens=batch_lo,
+                gpu_memory_utilization=max(baseline.gpu_memory_utilization, 0.85),
+            ),
+            f"forced high_conc: seqs={seqs}, 保持 baseline 其它字段",
+        ),
+        (
+            make(
+                block_size=32,
+                max_num_seqs=seqs,
+                max_num_batched_tokens=batch_hi,
+                gpu_memory_utilization=max(baseline.gpu_memory_utilization, 0.88),
+            ),
+            f"forced high_conc: seqs={seqs}, block=32",
+        ),
+    ]
+    return raw
+
+
+def _resolve_build_args(
+    proposer: Any, args: Sequence[Any], kwargs: Dict[str, Any]
+) -> Tuple[int, int, List[Any], Any, Any]:
+    """兼容两种调用：
+
+    - 旧式：``build(n=24, seed=42)`` / ``build(24, 42)``
+    - 契约式：``build(space, memory, lessons, n, seed)`` 或全关键字
+    """
+    extra = dict(kwargs)
+    n = extra.pop("n", DEFAULT_N)
+    seed = extra.pop("seed", 42)
+    lessons = extra.pop("lessons", None)
+    space = extra.pop("space", None)
+    memory = extra.pop("memory", None)
+    if extra:
+        raise TypeError(f"build() 收到未知参数: {sorted(extra)}")
+
+    ints: List[int] = []
+    for value in args:
+        if value is None:
+            continue
+        if isinstance(value, bool):
+            raise TypeError("build() 位置参数不能是 bool")
+        if isinstance(value, int):
+            ints.append(value)
+            continue
+        if isinstance(value, (list, tuple)):
+            lessons = list(value)
+            continue
+        if callable(getattr(value, "query", None)):
+            memory = value
+            continue
+        if callable(getattr(value, "anchors", None)) or isinstance(
+            getattr(value, "fields", None), dict
+        ):
+            space = value
+            continue
+        if hasattr(value, "kind") and hasattr(value, "lesson_id"):
+            lessons = list(lessons or []) + [value]
+            continue
+        raise TypeError(f"build() 无法识别的位置参数: {type(value).__name__}")
+
+    if len(ints) > 2:
+        raise TypeError("build() 最多接受 n / seed 两个整数位置参数")
+    if ints:
+        n = ints[0]
+    if len(ints) > 1:
+        seed = ints[1]
+    if lessons is None:
+        lessons = []
+    elif not isinstance(lessons, (list, tuple)):
+        lessons = [lessons]
+    return int(n), int(seed), list(lessons), space, memory
+
+
+# ---------------------------------------------------------------------------
 # Proposer
 # ---------------------------------------------------------------------------
 class Proposer:
@@ -384,16 +681,45 @@ class Proposer:
         return self._anchors()[0]
 
     # -- build --------------------------------------------------------------
-    def build(self, n: int = DEFAULT_N, seed: int = 42) -> List[Candidate]:
+    def build(self, *args: Any, **kwargs: Any) -> List[Candidate]:
+        """生成候选；支持旧式 ``build(n, seed)`` 与契约式
+        ``build(space, memory, lessons, n, seed)``。
+
+        - baseline 永远在列表里（source=anchor，排第一）；
+        - lessons 的 ``low_throughput_family`` / ``space.forced`` 会强制
+          至少 ``min_count`` 个 ``max_num_seqs >= min_max_num_seqs`` 的候选；
+        - 冻结维度（no_effect_dimension / enabled=false）不参与变异；
+        - 同 ``(n, seed)``（同一 space/memory/lessons）逐字段可复现。
+        """
+        n, seed, lessons, space, memory = _resolve_build_args(self, args, kwargs)
+        if space is not None and space is not self.space:
+            self.space = space
+            self._history_cache = None
+        if memory is not None and memory is not self.memory:
+            self.memory = memory
+            self._history_cache = None
+
         target = max(1, int(n))
         rng = random.Random(int(seed))
+        force = _force_requirements(self.space, lessons)
+        frozen = _frozen_fields(self.space, lessons)
+        if force["active"]:
+            # 显式强制优先于推断出的冻结（否则无法满足“至少 2 个高并发候选”）
+            frozen.discard("max_num_seqs")
 
         anchors = self._anchors()
         baseline = anchors[0]
 
+        frozen_fields = tuple(sorted(frozen))
+
+        def place(policy: Policy) -> Policy:
+            """统一施加冻结 + 强制高并发（anchors 不走这条路径）。"""
+            policy = _apply_frozen(policy, baseline, frozen_fields)
+            if force["active"]:
+                policy = _raise_concurrency(policy, int(force["min_max_num_seqs"]))
+            return policy
+
         n_anchor = min(N_ANCHOR, len(anchors), target)
-        n_diverse = min(N_DIVERSE, max(0, target - n_anchor))
-        n_mutation = max(0, target - n_anchor - n_diverse)
 
         built: List[Candidate] = []
         seen: Dict[str, int] = {}
@@ -423,7 +749,28 @@ class Proposer:
             label = "baseline" if index == 0 else f"anchor#{index}"
             push(policy, SOURCE_ANCHOR, f"{label}: {_policy_label(policy)}")
 
-        # 2) mutation：从历史 top-6 出发，没有历史时从 anchors 出发
+        # 2) 强制高并发族：lesson 驱动的低吞吐族 → 至少 min_count 个高并发候选
+        if force["active"] and len(built) < target:
+            have = sum(
+                1
+                for candidate in built
+                if int(candidate.policy.max_num_seqs) >= int(force["min_max_num_seqs"])
+            )
+            need = max(0, int(force["min_count"]) - have)
+            for policy, reason in _forced_high_conc_policies(
+                baseline, int(force["min_max_num_seqs"])
+            ):
+                if need <= 0 or len(built) >= target:
+                    break
+                policy = place(policy)
+                if push(policy, SOURCE_DIVERSE, reason):
+                    need -= 1
+
+        remaining = max(0, target - len(built))
+        n_diverse = min(N_DIVERSE, remaining)
+        n_mutation = max(0, remaining - n_diverse)
+
+        # 3) mutation：从历史 top-6 出发，没有历史时从 anchors 出发
         bases = self._mutation_bases(limit=6) if n_mutation else []
         if not bases:
             bases = anchors
@@ -438,11 +785,13 @@ class Proposer:
                 policy = _random_policy(rng)
             if not isinstance(policy, Policy):
                 continue
+            policy = place(policy)
             if push(policy, SOURCE_MUTATION, f"mutate from {_policy_label(base)}"):
                 created += 1
 
-        # 3) diverse：保证 block_size / seqs / batch / gpu_mem 都覆盖到新值
+        # 4) diverse：保证 block_size / seqs / batch / gpu_mem 都覆盖到新值
         for policy, reason in _diverse_policies(baseline)[:n_diverse]:
+            policy = place(policy)
             if not push(policy, SOURCE_DIVERSE, reason):
                 # 与已有候选撞车时，从 baseline 再变异一次补位
                 for _ in range(20):
@@ -450,14 +799,15 @@ class Proposer:
                         fallback = self.space.mutate(baseline, rng) if self.space is not None else _random_policy(rng)
                     except Exception:  # noqa: BLE001
                         fallback = _random_policy(rng)
+                    fallback = place(fallback)
                     if push(fallback, SOURCE_DIVERSE, f"diverse fallback: {_policy_label(fallback)}"):
                         break
 
-        # 4) random 补齐：diverse 撞车 / mutation 重试耗尽时兜底
+        # 5) random 补齐：diverse 撞车 / mutation 重试耗尽时兜底
         attempts = 0
         while len(built) < target and attempts < MAX_FILL_ATTEMPTS:
             attempts += 1
-            policy = _random_policy(rng)
+            policy = place(_random_policy(rng))
             push(policy, SOURCE_RANDOM, f"random fill: {_policy_label(policy)}")
 
         # 固定 id：c000..c023（或按实际数量补零）
@@ -467,7 +817,23 @@ class Proposer:
         return built
 
     # -- rank ---------------------------------------------------------------
-    def rank(self, candidates: List[Candidate], top_k: int = 5) -> List[Candidate]:
+    def rank(
+        self,
+        candidates: List[Candidate],
+        surrogate: Any = None,
+        top_k: int = 5,
+    ) -> List[Candidate]:
+        """排序；``surrogate`` 只需有 ``predict(candidates) -> list[dict]``。
+
+        兼容旧式 ``rank(candidates, top_k=5)`` / ``rank(candidates, 5)``。
+        surrogate 不可用或抛异常时自动回退到现有 kNN / 启发式。
+        """
+        if isinstance(surrogate, int) and not isinstance(surrogate, bool):
+            if int(top_k) == 5:  # 旧式 rank(candidates, top_k)
+                top_k = surrogate
+            surrogate = None
+        if surrogate is not None and not callable(getattr(surrogate, "predict", None)):
+            surrogate = None
         # 每次排序都重新读历史，避免同进程内新写入的 run 被缓存掩盖
         rows = self._history(refresh=True)
         return _rank_impl(
@@ -476,6 +842,7 @@ class Proposer:
             workload=self.workload,
             top_k=top_k,
             space=self.space,
+            surrogate=surrogate,
         )
 
 
@@ -568,6 +935,7 @@ def _rank_impl(
     workload: str,
     top_k: int,
     space: Any,
+    surrogate: Any = None,
 ) -> List[Candidate]:
     if not candidates or int(top_k) <= 0:
         return []
@@ -584,6 +952,7 @@ def _rank_impl(
     baseline_feat = _features(baseline)
     copies: List[Candidate] = []
     predicted: List[Dict[str, Any]] = []
+    surrogate_preds: Optional[List[Optional[Dict[str, Any]]]] = None
 
     for candidate in candidates:
         copy = _copy_candidate(candidate)
@@ -604,9 +973,34 @@ def _rank_impl(
         copies.append(copy)
         predicted.append(merged)
 
+    # surrogate.predict 一次性批量调用；不可用/异常/形状不符则整体回退
+    surrogate_preds = _call_surrogate(surrogate, copies)
+    if surrogate_preds is not None:
+        for pred, raw in zip(predicted, surrogate_preds):
+            if not isinstance(raw, dict):
+                continue
+            for key in METRIC_KEYS:
+                value = _num(raw.get(key))
+                if value is not None:
+                    pred[key] = round(value, 4)
+            uncertainty = _num(raw.get("uncertainty"))
+            if uncertainty is not None:
+                pred["uncertainty"] = round(_clamp(uncertainty, 0.01, 1.0), 4)
+            method = raw.get("method")
+            pred["method"] = (
+                f"surrogate:{method}" if method else "surrogate"
+            )
+            pred["_surrogate_score"] = _num(raw.get("score"))
+
     ref = _reference(predicted)
     for copy, pred in zip(copies, predicted):
-        pred["score"] = round(_score(pred, ref), 6)
+        surrogate_score = pred.pop("_surrogate_score", None)
+        if surrogate_preds is not None and surrogate_score is not None:
+            pred["score"] = round(float(surrogate_score), 6)
+            pred["score_source"] = "surrogate"
+        else:
+            pred["score"] = round(_score(pred, ref), 6)
+            pred["score_source"] = "heuristic"
         if not copy.valid:
             pred["score"] = round(float(pred["score"]) - 10.0, 6)
         copy.predicted = pred
@@ -647,6 +1041,42 @@ def _rank_impl(
         key=lambda item: (-float(item.predicted.get("score", -1e9)), item.id)
     )
     return selected
+
+
+def _call_surrogate(
+    surrogate: Any, candidates: Sequence[Candidate]
+) -> Optional[List[Optional[Dict[str, Any]]]]:
+    """调用 surrogate.predict；返回与 candidates 等长的预测列表或 None。"""
+    if surrogate is None or not candidates:
+        return None
+    predict = getattr(surrogate, "predict", None)
+    if not callable(predict):
+        return None
+    try:
+        raw = predict(list(candidates))
+    except Exception:  # noqa: BLE001 - surrogate 崩了必须回退
+        return None
+
+    if isinstance(raw, dict):
+        if not any(isinstance(value, dict) for value in raw.values()):
+            return None
+        out = [raw.get(candidate.id) for candidate in candidates]
+        if all(item is None for item in out):
+            return None
+        return out
+    if hasattr(raw, "tolist") and not isinstance(raw, (str, bytes)):
+        try:
+            raw = raw.tolist()
+        except Exception:  # noqa: BLE001
+            return None
+    if isinstance(raw, (list, tuple)):
+        items = list(raw)
+        if len(items) != len(candidates):
+            return None
+        if not all(isinstance(item, dict) for item in items):
+            return None
+        return items
+    return None
 
 
 def _replace(
@@ -693,14 +1123,16 @@ def rank_candidates(
     candidates: List[Candidate],
     memory_rows: List[RunRecord],
     top_k: int = 5,
+    surrogate: Any = None,
 ) -> List[Candidate]:
-    """无 Space 依赖的排序入口（CLI 用）。"""
+    """无 Space 依赖的排序入口（CLI 用）；surrogate 可选。"""
     return _rank_impl(
         candidates,
         list(memory_rows or []),
         workload=getattr(config, "DEFAULT_WORKLOAD", "short_chat"),
         top_k=top_k,
         space=None,
+        surrogate=surrogate,
     )
 
 

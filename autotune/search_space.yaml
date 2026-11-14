@@ -1,0 +1,72 @@
+# autotune v0.5 搜索空间（与 autotune/config.py::SEARCH_SPACE 对齐）
+#
+# 约定：
+#   - values 只允许契约 §4.1 的取值，Space.update 不会新增取值；
+#   - weights 与 values 等长，是变异时的采样权重，0 表示该取值不再采样；
+#   - enabled=false 或权重全 0 等价于“冻结该维度”；
+#   - baseline 永远保留（不在本文件的搜索维度里删改）。
+version: ss-0000
+parent: ""
+workload: short_chat
+change_reason: "initial space"
+fields:
+  block_size:
+    enabled: true
+    weight: 1.0
+    values: [16, 32, 64, 128]
+    weights: [1.0, 1.0, 1.0, 1.0]
+    freeze_reason: ""
+  max_num_seqs:
+    enabled: true
+    weight: 1.0
+    values: [32, 48, 64, 96, 128]
+    weights: [1.0, 1.0, 1.0, 1.0, 1.0]
+    freeze_reason: ""
+  max_num_batched_tokens:
+    enabled: true
+    weight: 1.0
+    values: [4096, 8192, 16384]
+    weights: [1.0, 1.0, 1.0]
+    freeze_reason: ""
+  gpu_memory_utilization:
+    enabled: true
+    weight: 1.0
+    values: [0.78, 0.80, 0.82, 0.85, 0.88, 0.90]
+    weights: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    freeze_reason: ""
+  enable_prefix_caching:
+    enabled: true
+    weight: 1.0
+    values: [true, false]
+    weights: [1.0, 1.0]
+    freeze_reason: ""
+  kv_offloading_size_gib:
+    enabled: true
+    weight: 1.0
+    values: [0.0, 8.0, 16.0]
+    weights: [1.0, 1.0, 1.0]
+    freeze_reason: ""
+constraints:
+  gpu_memory_utilization:
+    min: 0.75
+    max: 0.92
+  max_num_batched_tokens_ge_max_num_seqs: true
+  fixed:
+    max_model_len: 8192
+    scheduling_policy: fcfs
+    kv_cache_dtype: auto
+forced:
+  high_concurrency: false
+  min_high_conc_candidates: 0
+  min_max_num_seqs: 0
+baseline:
+  block_size: 16
+  max_num_seqs: 64
+  max_num_batched_tokens: 8192
+  gpu_memory_utilization: 0.85
+  enable_prefix_caching: true
+  kv_offloading_size_gib: 0.0
+  max_model_len: 8192
+  scheduling_policy: fcfs
+  kv_cache_dtype: auto
+applied_lessons: []
