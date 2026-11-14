@@ -442,7 +442,7 @@ reports/ai4ai_harness_v0.5_long_context_coverage_20261114.md
 | `short_chat_high_gain_c004` | short_chat | partial（115/120） | E2E -17.0%，不可称全量无损 |
 | `agent_tool_b16s24m85` | agent_tool | **pass（60/60）** | E2E -38.3%，TTFT -81.1%，显存 0.0% |
 | `agent_tool_c005` | agent_tool | untested | E2E -38.0%，显存 +3.6%（旧默认，对照） |
-| `long_context_strict_safe_m78` | long_context | untested | 显存 -7.7%，E2E 持平 |
+| `long_context_strict_safe_m78` | long_context | **pass（10/10）** | 显存 -7.7%，E2E 持平 |
 
 `recommended("short_chat")` 会把 `pass` 的 preset 排在最前，避免报告误用 c004 的 -17%。
 

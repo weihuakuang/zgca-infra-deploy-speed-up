@@ -38,6 +38,8 @@ class TestPresets(unittest.TestCase):
         self.assertEqual(items[0].name, "short_chat_strict_safe_m78")
         lc = presets.recommended("long_context")
         self.assertEqual([p.name for p in lc], ["long_context_strict_safe_m78"])
+        self.assertTrue(lc[0].is_strict_lossless())
+        self.assertEqual(lc[0].evidence["strict_rows"], "10/10")
         self.assertEqual(presets.recommended("no_such_workload"), [])
 
     def test_get_unknown_lists_choices(self) -> None:

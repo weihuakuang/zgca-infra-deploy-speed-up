@@ -56,7 +56,7 @@ python3 -m autotune run --workload short_chat --preset short_chat_strict_safe_m7
 | `short_chat_high_gain_c004` | short_chat | 115/120 partial | E2E -17%，只能标“非全量 strict” |
 | `agent_tool_b16s24m85` | agent_tool | **60/60 pass** | E2E -38.3%、TTFT -81.1%、显存 0.0%（×2） |
 | `agent_tool_c005` | agent_tool | untested | E2E -38.0%、TTFT -80.0%、显存 +3.6%（旧默认，对照） |
-| `long_context_strict_safe_m78` | long_context | untested | 显存 -7.7%、E2E 持平 |
+| `long_context_strict_safe_m78` | long_context | **10/10 pass** | 显存 -7.7%、E2E 持平 |
 
 代码入口：`autotune/presets.py`（每条 preset 绑定指标 + 证据路径 + strict 状态）。
 

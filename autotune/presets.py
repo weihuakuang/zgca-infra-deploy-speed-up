@@ -234,7 +234,7 @@ LONG_CONTEXT_STRICT_SAFE_M78 = Preset(
         kv_offloading_size_gib=0.0,
         max_model_len=32768,
     ),
-    strict_status="untested",
+    strict_status="pass",
     evidence={
         "throughput_rps": 2.38,
         "ttft_p99_ms": 2255.5,
@@ -248,12 +248,18 @@ LONG_CONTEXT_STRICT_SAFE_M78 = Preset(
         "delta_e2e_p99_pct": -0.1,
         "delta_vram_pct": -7.7,
         "repeats": 2,
+        "strict_rows": "10/10",
+        "strict_scope": "per-request（greedy，10 条 SWE issue）",
     },
     sources=(
         "reports/ai4ai_harness_v0.5_long_context_20261114.json",
         "reports/ai4ai_harness_v0.5_long_context_coverage_20261114.md",
+        "reports/ai4ai_harness_v0.5_strict_long_context_m78_20261114.json",
     ),
-    note="10 条请求的小样本，只能宣称“不退化 + 显存 -7.7%”，不能宣称加速。",
+    note=(
+        "10 条请求的小样本，只能宣称“不退化 + 显存 -7.7%”，不能宣称加速；"
+        "per-request strict 10/10 通过。"
+    ),
 )
 
 PRESETS: Dict[str, Preset] = {
