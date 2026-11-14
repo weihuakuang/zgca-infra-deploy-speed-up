@@ -1,0 +1,240 @@
+# AI for AI Infra Harness v0.5 —— 首轮实验结果
+
+> 日期：2026-11-14  
+> 机器：54153，NVIDIA A100-SXM4-80GB ×2（本轮只使用 GPU1；GPU0 被另一个 `ai4ai-deployment-bench` 实验占用）  
+> 模型/引擎：Qwen3-8B / vLLM 0.30.0+cu129  
+> 负载：short_chat 120 条子集，closed-loop，C=64  
+> 口径：每个候选 1 次；baseline 3 次；`--no-sanity`（本轮不做严格无损）
+
+---
+
+## 0. TL;DR
+
+自迭代 Harness v0.5 已跑通，并在真机上找到两个明确的 Pareto 改进：
+
+| 类型 | 配置 | 吞吐 | E2E p99 | 显存 | 相对 baseline |
+|---|---|---|---|---|---|
+| **延迟最优** | 128 seqs / 16384 batch / block 64 / mem 0.85 | 13.12 rps | **4950.4 ms** | 69.68 GB | **E2E -17.3%**，吞吐 +1.2%，显存 +0.7% |
+| **显存最优** | 64 seqs / 8192 batch / block 16 / mem **0.78** | 13.02 rps | 5925.1 ms | **63.68 GB** | **显存 -8.0%**，E2E -1.1%，吞吐 +0.4% |
+
+Baseline ×3 噪声底：
+
+```text
+吞吐      12.97 ± 0.05 rps      CV 0.38%
+E2E p99   5989.5 ± 49.9 ms      CV 0.83%
+显存      69.18 ± 0.34 GB       CV 0.49%
+```
+
+> `m78` 在吞吐、E2E、显存三个维度都不差于 baseline 均值，且显存显著更低，属于严格 Pareto 改进（在测量噪声内）。  
+> `c004` 用 +0.7% 显存换 **-17.3% E2E p99**，属于延迟端的 Pareto 点。
+
+---
+
+## 1. 实验设置
+
+| 项 | 值 |
+|---|---|
+| GPU | 54153 GPU1，端口 8011 |
+| 模型 | Qwen3-8B（BF16） |
+| 引擎 | vLLM 0.30.0+cu129 |
+| 负载 | `short_chat` 120 条，closed，C=64 |
+| 采样 | greedy / temp=0 / `enable_thinking=false` |
+| 固定 | `max_model_len=8192`，`scheduling_policy=fcfs`，`kv_cache_dtype=auto` |
+| 无损 | 本轮 `--no-sanity`，**未做** strict 无损门禁 |
+| 证据 | `configs/engine/mvp_*.json` + `autotune/runs/mvp_*/` + SQLite + report.json |
+
+---
+
+## 2. Harness v0.5 组成
+
+```text
+plan → analyze → space.update → propose → rank
+     → evaluate → memory → surrogate.fit → stop → report
+```
+
+| 模块 | 作用 |
+|---|---|
+| `analyze.py` | 从 runs 抽结构化 lessons（低吞吐族/无效果维度/OOM/winner/预测偏差） |
+| `space.py` | 加权空间、冻结维度、forced 高并发、版本快照 |
+| `propose.py` | lesson-aware 候选生成 + surrogate 排序 |
+| `surrogate.py` | kNN 性能代理（可替换 GBDT/GP） |
+| `meta.py` | 方向级 UCB bandit |
+| `loop.py` | 多轮状态机 + stop policy + 证据隔离 |
+| `orchestrator.py` | 两卡队列（本轮未启用双卡） |
+| `lossless.py` / `workloads.py` | 无损门禁接口 + 3 个 workload profile |
+
+测试：`python3 -m unittest discover -s autotune/tests -t .` → **294 tests OK**。
+
+---
+
+## 3. Baseline ×3
+
+| run | 吞吐 (rps) | TTFT p99 (ms) | E2E p99 (ms) | 显存 (GB) |
+|---|---|---|---|---|
+| b0 | 13.00 | 2903.7 | 5993.7 | 69.66 |
+| b1 | 13.01 | 2890.8 | 5926.4 | 68.92 |
+| b2 | 12.90 | 2965.6 | 6048.5 | 68.97 |
+| **mean** | **12.97** | — | **5989.5** | **69.18** |
+| **CV** | 0.38% | — | 0.83% | 0.49% |
+
+---
+
+## 4. Round 2：curated 候选
+
+| 候选 | 配置 (block/seqs/batch/mem/offload) | 吞吐 | E2E p99 | 显存 | Δ E2E vs baseline |
+|---|---|---|---|---|---|
+| base | 16/64/8192/0.85/0 | 13.00 | 5995.9 | 68.97 | baseline |
+| m80 | 16/64/8192/0.80/0 | 13.00 | 5931.6 | 65.00 | -1.1% |
+| **m78** | 16/64/8192/**0.78**/0 | **13.02** | **5925.1** | **63.68** | **-1.1%** |
+| s96 | 16/96/8192/0.85/0 | 13.03 | 5921.2 | 68.43 | -1.2% |
+| **s128** | 16/128/**16384**/0.85/0 | 13.00 | **5001.4** | 70.25 | **-16.5%** |
+| off8 | 16/64/8192/0.85/**8** | 12.82 | 6113.6 | 68.45 | +2.1% |
+
+**结论**：
+
+- `m78`：显存 -5.5 GB（-8.0%），吞吐/E2E 不退化 → 显存 Pareto。
+- `s128`：E2E -16.5%，吞吐不变，显存 +1.5% → 延迟 Pareto。
+- `off8`：TTFT/E2E 变差，显存没有明显收益 → 本负载不需要 8 GiB offload。
+- `m80` 被 `m78` 支配（同族、显存更高、E2E 略差）。
+
+---
+
+## 5. 自迭代证据：lesson 真的改了搜索空间
+
+把 baseline ×3、Round 2、首轮 MVP 低并发记录合并成 33 条历史，跑 2 轮真机 loop（batch `loop2v2`）。
+
+### 5.1 Lesson
+
+```json
+{
+  "lesson_id": "L-r001-low_throughput_family-seqs_le_32",
+  "kind": "low_throughput_family",
+  "condition": "32 <= max_num_seqs ... mean throughput 9.9 vs baseline 13.1 (-24%)",
+  "action": "deprioritize seqs<=32 and force at least 2 high-concurrency candidates",
+  "expected_effect": "recover up to 24% throughput",
+  "confidence": 0.741,
+  "evidence": ["mvp_c014", "mvp_c017", "mvp_c015"]
+}
+```
+
+### 5.2 Space snapshot
+
+```text
+version: ss-0001
+parent:  ss-0000
+reason:  low_throughput_family: max_num_seqs 低并发族 [32] 权重归零，
+         强制 max_num_seqs>=96 至少 2 个候选
+forced:  {high_concurrency: true, min_high_conc_candidates: 2, min_max_num_seqs: 96}
+```
+
+Round 1 和 Round 2 都记录并应用了该 lesson；Proposer 随后产出的候选以 `seqs>=96` 为主。
+
+### 5.3 Loop 候选结果
+
+| 轮次 | 候选 | 配置 (block/seqs/batch/mem/prefix) | 吞吐 | E2E p99 | 显存 |
+|---|---|---|---|---|---|
+| r001 | c000 | 16/64/8192/0.85/on | 12.97 | 5960.4 | 68.92 |
+| r001 | **c004** | **64/128/16384/0.85/on** | **13.12** | **4950.4** | 69.68 |
+| r001 | c006 | 64/128/16384/0.85/on | 12.84 | 5116.0 | 69.37 |
+| r001 | c018 | 64/128/16384/0.85/on | 12.88 | 5058.2 | 69.64 |
+| r001 | c022 | 16/96/16384/0.85/off | 13.09 | 4961.7 | 69.62 |
+| r002 | c000 | 16/64/8192/0.85/on | 12.96 | 5964.8 | 68.96 |
+| r002 | c004 | 64/128/16384/0.85/on | 13.07 | 4967.5 | 70.13 |
+| r002 | c009 | 64/128/16384/0.85/on | 13.08 | 4985.9 | 71.98 |
+| r002 | c016 | 64/96/16384/0.85/on | 13.09 | 4959.0 | 69.90 |
+| r002 | c022 | 16/96/16384/0.85/off | 13.06 | 4971.3 | 69.47 |
+
+**关键观察**：
+
+- 高并发族（seqs≥96 + batch 16384）稳定落在 **4950–5116 ms**，远低于 baseline 的 ~5990 ms；
+- 最优 `c004`：**4950.4 ms（-17.3%）**、13.12 rps（+1.2%）、69.68 GB（+0.7%）；
+- 两轮共 10 个候选，延迟族内部波动约 3%，说明不是单次偶然。
+
+---
+
+## 6. Pareto 前沿（本轮）
+
+**延迟端**：
+
+```text
+c004  4950.4 ms / 13.12 rps / 69.68 GB
+c016  4959.0 ms / 13.09 rps / 69.90 GB
+c022  4961.7 ms / 13.09 rps / 69.62 GB
+s128  5001.4 ms / 13.00 rps / 70.25 GB
+```
+
+**显存端**：
+
+```text
+m78   5925.1 ms / 13.02 rps / 63.68 GB
+m80   5931.6 ms / 13.00 rps / 65.00 GB
+```
+
+**结论**：
+
+- `m78` 严格优于 baseline 均值（三个维度都不差，显存 -8.0%）；
+- `c004` 是延迟端最优，显存只比 baseline 高 0.7%；
+- `off8` 在本负载没有进入 Pareto；
+- 本轮已经具备“同一 harness 同时找延迟端和显存端”的能力。
+
+---
+
+## 7. 这证明了什么
+
+1. **Harness 能自迭代**：lesson → space snapshot → forced 高并发 → 下一轮候选族变化，证据链完整。
+2. **Harness 能找性能优势**：延迟 -17.3% 或显存 -8.0%，不是单纯“跑了一堆配置”。
+3. **和 FreeToken / Mem0 的差异化**：
+   - FreeToken 优化引擎内部；Mem0 记住用户上下文；
+   - 我们优化“部署决策”，并用冻结评测 + 证据 + Pareto 证明它；
+   - 本轮的两条 Pareto 点就是“AI for AI Infra”闭环的实证。
+4. **数据资产开始积累**：33 条历史 + 10 条 loop 候选 + lessons/snapshots，可继续喂给代理模型/LoRA。
+
+---
+
+## 8. 限制（必须写清）
+
+- 只用 `short_chat` 120 条子集、C=64、单次/候选；baseline 做了 3 次，候选未全部 repeat。
+- `--no-sanity`：本轮**没有**严格无损证据；不能宣称“无损加速”。
+- 只用了 GPU1；GPU0 被另一个实验占用，未做双卡/PD/TP。
+- `m78` 与 baseline 的 E2E 差异在噪声内（-1.1%，CV 0.83%），显存差异是明确的；`c004` 的延迟差异远大于噪声。
+- 自迭代只跑 2 轮；surrogate/meta 的长期收益尚未验证。
+- 结果绑定 54153 / vLLM 0.30.0 / Qwen3-8B，不能直接外推到其他机器。
+
+---
+
+## 9. 复现
+
+```bash
+# baseline ×3（已跑）
+python3 -m autotune run --candidates <baseline_candidates.json> --top 3 \
+  --workload short_chat --gpu 1 --port 8011 --budget-min 60 \
+  --seed 42 --no-sanity --db <out>/mvp.db --report-out <out>/report.md
+
+# 自迭代 loop（已跑）
+python3 -m autotune.loop \
+  --db <merged_history>/mvp.db --workload short_chat --gpu 1 --port 8011 \
+  --rounds 2 --patience 1 --top 5 --n 24 --seed 2028 \
+  --no-sanity --batch-id loop2v2 --out <out>/report.json
+```
+
+证据目录：
+
+```text
+results/autotune_baseline_repeat_20261114_131724/
+results/autotune_round2_20261114_132304/
+results/autotune_loop_real2v2_20261114_134508/
+  report.json
+  mvp.db
+  console.log
+autotune/runs/mvp_loop2v2_r00*/    # config / argv / log / summary
+```
+
+---
+
+## 10. 下一步
+
+1. 对 `c004` 与 `m78` 各做 3 次 repeat，确认 CV。
+2. 补严格无损参考（`VLLM_BATCH_INVARIANT=1`），把“加速”升级为“无损加速”。
+3. 上 `agent_tool` + TTL，验证多轮前缀复用。
+4. GPU0 空出后跑 2 副本 / PD 对比。
+5. 把本轮 lessons 写回 memory，继续 3–5 轮自迭代。

@@ -1,0 +1,631 @@
+{
+  "report": {
+    "rounds": [
+      {
+        "round_id": "r001",
+        "workload": "short_chat",
+        "plan": {
+          "workload": "short_chat",
+          "direction": "balanced",
+          "explore_ratio": 0.2,
+          "forced": [],
+          "reason": "default policy (no meta)"
+        },
+        "space_version": "ss-0001",
+        "candidates": [
+          "loop2v2_r001_c000",
+          "loop2v2_r001_c001",
+          "loop2v2_r001_c002",
+          "loop2v2_r001_c003",
+          "loop2v2_r001_c004",
+          "loop2v2_r001_c005",
+          "loop2v2_r001_c006",
+          "loop2v2_r001_c007",
+          "loop2v2_r001_c008",
+          "loop2v2_r001_c009",
+          "loop2v2_r001_c010",
+          "loop2v2_r001_c011",
+          "loop2v2_r001_c012",
+          "loop2v2_r001_c013",
+          "loop2v2_r001_c014",
+          "loop2v2_r001_c015",
+          "loop2v2_r001_c016",
+          "loop2v2_r001_c017",
+          "loop2v2_r001_c018",
+          "loop2v2_r001_c019",
+          "loop2v2_r001_c020",
+          "loop2v2_r001_c021",
+          "loop2v2_r001_c022",
+          "loop2v2_r001_c023"
+        ],
+        "evaluated": [
+          "loop2v2_r001_c004",
+          "loop2v2_r001_c006",
+          "loop2v2_r001_c018",
+          "loop2v2_r001_c022",
+          "loop2v2_r001_c000"
+        ],
+        "lessons": [
+          "L-r001-low_throughput_family-seqs_le_32"
+        ],
+        "stop_reason": null,
+        "budget": {
+          "index": 1,
+          "batch_id": "loop2v2",
+          "elapsed_s": 315.78,
+          "budget_min": 90,
+          "candidates": 24,
+          "ranked": 5,
+          "evaluated": 5,
+          "ok": 5,
+          "no_improve_rounds": 0,
+          "consecutive_failures": 0,
+          "surrogate_fit": false
+        },
+        "started_at": "2026-11-14T13:45:10+00:00",
+        "finished_at": "2026-11-14T13:50:25+00:00"
+      },
+      {
+        "round_id": "r002",
+        "workload": "short_chat",
+        "plan": {
+          "workload": "short_chat",
+          "direction": "balanced",
+          "explore_ratio": 0.2,
+          "forced": [],
+          "reason": "default policy (no meta)"
+        },
+        "space_version": "ss-0002",
+        "candidates": [
+          "loop2v2_r002_c000",
+          "loop2v2_r002_c001",
+          "loop2v2_r002_c002",
+          "loop2v2_r002_c003",
+          "loop2v2_r002_c004",
+          "loop2v2_r002_c005",
+          "loop2v2_r002_c006",
+          "loop2v2_r002_c007",
+          "loop2v2_r002_c008",
+          "loop2v2_r002_c009",
+          "loop2v2_r002_c010",
+          "loop2v2_r002_c011",
+          "loop2v2_r002_c012",
+          "loop2v2_r002_c013",
+          "loop2v2_r002_c014",
+          "loop2v2_r002_c015",
+          "loop2v2_r002_c016",
+          "loop2v2_r002_c017",
+          "loop2v2_r002_c018",
+          "loop2v2_r002_c019",
+          "loop2v2_r002_c020",
+          "loop2v2_r002_c021",
+          "loop2v2_r002_c022",
+          "loop2v2_r002_c023"
+        ],
+        "evaluated": [
+          "loop2v2_r002_c004",
+          "loop2v2_r002_c016",
+          "loop2v2_r002_c022",
+          "loop2v2_r002_c009",
+          "loop2v2_r002_c000"
+        ],
+        "lessons": [
+          "L-r002-low_throughput_family-seqs_le_32"
+        ],
+        "stop_reason": "max_rounds",
+        "budget": {
+          "index": 2,
+          "batch_id": "loop2v2",
+          "elapsed_s": 741.301,
+          "budget_min": 90,
+          "candidates": 24,
+          "ranked": 5,
+          "evaluated": 5,
+          "ok": 5,
+          "no_improve_rounds": 1,
+          "consecutive_failures": 0,
+          "surrogate_fit": false
+        },
+        "started_at": "2026-11-14T13:50:25+00:00",
+        "finished_at": "2026-11-14T13:57:31+00:00"
+      }
+    ],
+    "best_run_id": "mvp_r001_c003",
+    "pareto": [
+      "mvp_loop2v2_r001_c006",
+      "mvp_loop2v2_r001_c004",
+      "mvp_r001_c003",
+      "mvp_r001_c009",
+      "mvp_r2_s96",
+      "mvp_r2_m78",
+      "mvp_c000",
+      "mvp_c014",
+      "mvp_c021"
+    ],
+    "stop_reason": "max_rounds",
+    "lessons": [
+      {
+        "lesson_id": "L-r001-low_throughput_family-seqs_le_32",
+        "round_id": "r001",
+        "kind": "low_throughput_family",
+        "condition": "0<=max_num_seqs<=32: mean throughput_rps=9.94 vs baseline 13.10 (24.1% lower, n=3)",
+        "action": "deprioritize 0<=max_num_seqs<=32 and force at least 2 high-concurrency candidates in the next round",
+        "expected_effect": "recover up to 24% throughput by leaving the low-throughput family seqs_le_32",
+        "confidence": 0.741,
+        "evidence": [
+          "mvp_c014",
+          "mvp_c015",
+          "mvp_c017"
+        ],
+        "applied": false,
+        "ts": "2026-11-14T13:45:10+00:00"
+      },
+      {
+        "lesson_id": "L-r002-low_throughput_family-seqs_le_32",
+        "round_id": "r002",
+        "kind": "low_throughput_family",
+        "condition": "0<=max_num_seqs<=32: mean throughput_rps=9.94 vs baseline 13.10 (24.1% lower, n=3)",
+        "action": "deprioritize 0<=max_num_seqs<=32 and force at least 2 high-concurrency candidates in the next round",
+        "expected_effect": "recover up to 24% throughput by leaving the low-throughput family seqs_le_32",
+        "confidence": 0.741,
+        "evidence": [
+          "mvp_c014",
+          "mvp_c015",
+          "mvp_c017"
+        ],
+        "applied": false,
+        "ts": "2026-11-14T13:50:25+00:00"
+      }
+    ]
+  },
+  "rounds": [
+    {
+      "round_id": "r001",
+      "workload": "short_chat",
+      "plan": {
+        "workload": "short_chat",
+        "direction": "balanced",
+        "explore_ratio": 0.2,
+        "forced": [],
+        "reason": "default policy (no meta)"
+      },
+      "space_version": "ss-0001",
+      "candidates": [
+        "loop2v2_r001_c000",
+        "loop2v2_r001_c001",
+        "loop2v2_r001_c002",
+        "loop2v2_r001_c003",
+        "loop2v2_r001_c004",
+        "loop2v2_r001_c005",
+        "loop2v2_r001_c006",
+        "loop2v2_r001_c007",
+        "loop2v2_r001_c008",
+        "loop2v2_r001_c009",
+        "loop2v2_r001_c010",
+        "loop2v2_r001_c011",
+        "loop2v2_r001_c012",
+        "loop2v2_r001_c013",
+        "loop2v2_r001_c014",
+        "loop2v2_r001_c015",
+        "loop2v2_r001_c016",
+        "loop2v2_r001_c017",
+        "loop2v2_r001_c018",
+        "loop2v2_r001_c019",
+        "loop2v2_r001_c020",
+        "loop2v2_r001_c021",
+        "loop2v2_r001_c022",
+        "loop2v2_r001_c023"
+      ],
+      "evaluated": [
+        "loop2v2_r001_c004",
+        "loop2v2_r001_c006",
+        "loop2v2_r001_c018",
+        "loop2v2_r001_c022",
+        "loop2v2_r001_c000"
+      ],
+      "lessons": [
+        "L-r001-low_throughput_family-seqs_le_32"
+      ],
+      "stop_reason": null,
+      "budget": {
+        "index": 1,
+        "batch_id": "loop2v2",
+        "elapsed_s": 315.78,
+        "budget_min": 90,
+        "candidates": 24,
+        "ranked": 5,
+        "evaluated": 5,
+        "ok": 5,
+        "no_improve_rounds": 0,
+        "consecutive_failures": 0,
+        "surrogate_fit": false
+      },
+      "started_at": "2026-11-14T13:45:10+00:00",
+      "finished_at": "2026-11-14T13:50:25+00:00"
+    },
+    {
+      "round_id": "r002",
+      "workload": "short_chat",
+      "plan": {
+        "workload": "short_chat",
+        "direction": "balanced",
+        "explore_ratio": 0.2,
+        "forced": [],
+        "reason": "default policy (no meta)"
+      },
+      "space_version": "ss-0002",
+      "candidates": [
+        "loop2v2_r002_c000",
+        "loop2v2_r002_c001",
+        "loop2v2_r002_c002",
+        "loop2v2_r002_c003",
+        "loop2v2_r002_c004",
+        "loop2v2_r002_c005",
+        "loop2v2_r002_c006",
+        "loop2v2_r002_c007",
+        "loop2v2_r002_c008",
+        "loop2v2_r002_c009",
+        "loop2v2_r002_c010",
+        "loop2v2_r002_c011",
+        "loop2v2_r002_c012",
+        "loop2v2_r002_c013",
+        "loop2v2_r002_c014",
+        "loop2v2_r002_c015",
+        "loop2v2_r002_c016",
+        "loop2v2_r002_c017",
+        "loop2v2_r002_c018",
+        "loop2v2_r002_c019",
+        "loop2v2_r002_c020",
+        "loop2v2_r002_c021",
+        "loop2v2_r002_c022",
+        "loop2v2_r002_c023"
+      ],
+      "evaluated": [
+        "loop2v2_r002_c004",
+        "loop2v2_r002_c016",
+        "loop2v2_r002_c022",
+        "loop2v2_r002_c009",
+        "loop2v2_r002_c000"
+      ],
+      "lessons": [
+        "L-r002-low_throughput_family-seqs_le_32"
+      ],
+      "stop_reason": "max_rounds",
+      "budget": {
+        "index": 2,
+        "batch_id": "loop2v2",
+        "elapsed_s": 741.301,
+        "budget_min": 90,
+        "candidates": 24,
+        "ranked": 5,
+        "evaluated": 5,
+        "ok": 5,
+        "no_improve_rounds": 1,
+        "consecutive_failures": 0,
+        "surrogate_fit": false
+      },
+      "started_at": "2026-11-14T13:50:25+00:00",
+      "finished_at": "2026-11-14T13:57:31+00:00"
+    }
+  ],
+  "snapshots": [
+    {
+      "version": "ss-0001",
+      "parent": "ss-0000",
+      "space": {
+        "workload": "short_chat",
+        "fields": {
+          "block_size": {
+            "enabled": true,
+            "weight": 1.0,
+            "values": [
+              16,
+              32,
+              64,
+              128
+            ],
+            "weights": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "freeze_reason": ""
+          },
+          "max_num_seqs": {
+            "enabled": true,
+            "weight": 1.5,
+            "values": [
+              32,
+              48,
+              64,
+              96,
+              128
+            ],
+            "weights": [
+              0.0,
+              1.0,
+              1.0,
+              1.5,
+              1.5
+            ],
+            "freeze_reason": ""
+          },
+          "max_num_batched_tokens": {
+            "enabled": true,
+            "weight": 1.0,
+            "values": [
+              4096,
+              8192,
+              16384
+            ],
+            "weights": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "freeze_reason": ""
+          },
+          "gpu_memory_utilization": {
+            "enabled": true,
+            "weight": 1.0,
+            "values": [
+              0.78,
+              0.8,
+              0.82,
+              0.85,
+              0.88,
+              0.9
+            ],
+            "weights": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "freeze_reason": ""
+          },
+          "enable_prefix_caching": {
+            "enabled": true,
+            "weight": 1.0,
+            "values": [
+              true,
+              false
+            ],
+            "weights": [
+              1.0,
+              1.0
+            ],
+            "freeze_reason": ""
+          },
+          "kv_offloading_size_gib": {
+            "enabled": true,
+            "weight": 1.0,
+            "values": [
+              0.0,
+              8.0,
+              16.0
+            ],
+            "weights": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "freeze_reason": ""
+          }
+        },
+        "constraints": {
+          "gpu_memory_utilization": {
+            "min": 0.75,
+            "max": 0.92
+          },
+          "max_num_batched_tokens_ge_max_num_seqs": true,
+          "fixed": {
+            "max_model_len": 8192,
+            "scheduling_policy": "fcfs",
+            "kv_cache_dtype": "auto"
+          }
+        },
+        "forced": {
+          "high_concurrency": true,
+          "min_high_conc_candidates": 2,
+          "min_max_num_seqs": 96
+        },
+        "baseline": {
+          "block_size": 16,
+          "max_num_seqs": 64,
+          "max_num_batched_tokens": 8192,
+          "gpu_memory_utilization": 0.85,
+          "enable_prefix_caching": true,
+          "kv_offloading_size_gib": 0.0,
+          "max_model_len": 8192,
+          "scheduling_policy": "fcfs",
+          "kv_cache_dtype": "auto"
+        },
+        "applied_lessons": [
+          "L-r001-low_throughput_family-seqs_le_32"
+        ]
+      },
+      "change_reason": "low_throughput_family: max_num_seqs 低并发族 [32] 权重归零，强制 max_num_seqs>=96 至少 2 个候选",
+      "created_at": "2026-11-14T13:45:10+00:00"
+    },
+    {
+      "version": "ss-0002",
+      "parent": "ss-0001",
+      "space": {
+        "workload": "short_chat",
+        "fields": {
+          "block_size": {
+            "enabled": true,
+            "weight": 1.0,
+            "values": [
+              16,
+              32,
+              64,
+              128
+            ],
+            "weights": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "freeze_reason": ""
+          },
+          "max_num_seqs": {
+            "enabled": true,
+            "weight": 2.25,
+            "values": [
+              32,
+              48,
+              64,
+              96,
+              128
+            ],
+            "weights": [
+              0.0,
+              1.0,
+              1.0,
+              2.25,
+              2.25
+            ],
+            "freeze_reason": ""
+          },
+          "max_num_batched_tokens": {
+            "enabled": true,
+            "weight": 1.0,
+            "values": [
+              4096,
+              8192,
+              16384
+            ],
+            "weights": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "freeze_reason": ""
+          },
+          "gpu_memory_utilization": {
+            "enabled": true,
+            "weight": 1.0,
+            "values": [
+              0.78,
+              0.8,
+              0.82,
+              0.85,
+              0.88,
+              0.9
+            ],
+            "weights": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "freeze_reason": ""
+          },
+          "enable_prefix_caching": {
+            "enabled": true,
+            "weight": 1.0,
+            "values": [
+              true,
+              false
+            ],
+            "weights": [
+              1.0,
+              1.0
+            ],
+            "freeze_reason": ""
+          },
+          "kv_offloading_size_gib": {
+            "enabled": true,
+            "weight": 1.0,
+            "values": [
+              0.0,
+              8.0,
+              16.0
+            ],
+            "weights": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "freeze_reason": ""
+          }
+        },
+        "constraints": {
+          "gpu_memory_utilization": {
+            "min": 0.75,
+            "max": 0.92
+          },
+          "max_num_batched_tokens_ge_max_num_seqs": true,
+          "fixed": {
+            "max_model_len": 8192,
+            "scheduling_policy": "fcfs",
+            "kv_cache_dtype": "auto"
+          }
+        },
+        "forced": {
+          "high_concurrency": true,
+          "min_high_conc_candidates": 2,
+          "min_max_num_seqs": 96
+        },
+        "baseline": {
+          "block_size": 16,
+          "max_num_seqs": 64,
+          "max_num_batched_tokens": 8192,
+          "gpu_memory_utilization": 0.85,
+          "enable_prefix_caching": true,
+          "kv_offloading_size_gib": 0.0,
+          "max_model_len": 8192,
+          "scheduling_policy": "fcfs",
+          "kv_cache_dtype": "auto"
+        },
+        "applied_lessons": [
+          "L-r002-low_throughput_family-seqs_le_32"
+        ]
+      },
+      "change_reason": "low_throughput_family: max_num_seqs 低并发族 [32] 权重归零，强制 max_num_seqs>=96 至少 2 个候选",
+      "created_at": "2026-11-14T13:50:25+00:00"
+    }
+  ],
+  "lessons": [
+    {
+      "lesson_id": "L-r001-low_throughput_family-seqs_le_32",
+      "round_id": "r001",
+      "kind": "low_throughput_family",
+      "condition": "0<=max_num_seqs<=32: mean throughput_rps=9.94 vs baseline 13.10 (24.1% lower, n=3)",
+      "action": "deprioritize 0<=max_num_seqs<=32 and force at least 2 high-concurrency candidates in the next round",
+      "expected_effect": "recover up to 24% throughput by leaving the low-throughput family seqs_le_32",
+      "confidence": 0.741,
+      "evidence": [
+        "mvp_c014",
+        "mvp_c015",
+        "mvp_c017"
+      ],
+      "applied": false,
+      "ts": "2026-11-14T13:45:10+00:00"
+    },
+    {
+      "lesson_id": "L-r002-low_throughput_family-seqs_le_32",
+      "round_id": "r002",
+      "kind": "low_throughput_family",
+      "condition": "0<=max_num_seqs<=32: mean throughput_rps=9.94 vs baseline 13.10 (24.1% lower, n=3)",
+      "action": "deprioritize 0<=max_num_seqs<=32 and force at least 2 high-concurrency candidates in the next round",
+      "expected_effect": "recover up to 24% throughput by leaving the low-throughput family seqs_le_32",
+      "confidence": 0.741,
+      "evidence": [
+        "mvp_c014",
+        "mvp_c015",
+        "mvp_c017"
+      ],
+      "applied": false,
+      "ts": "2026-11-14T13:50:25+00:00"
+    }
+  ]
+}
