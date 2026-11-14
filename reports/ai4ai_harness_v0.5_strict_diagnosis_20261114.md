@@ -16,6 +16,7 @@ reports/ai4ai_harness_v0.5_strict_diag_c004b16_20261114.json         # 5 行回�
 reports/ai4ai_harness_v0.5_strict_diag_seqs128_20261114.json         # 5 行回归集，batch=8192
 reports/ai4ai_harness_v0.5_strict_diag_batch_20261114.json           # 5 行回归集，batch=16384 / seqs64
 reports/ai4ai_harness_v0.5_strict_diag_b12288_20261114.json          # 5 行回归集，batch=12288 / seqs128
+reports/ai4ai_harness_v0.5_strict_diag_b9216_20261114.json           # 5 行回归集，batch=9216 / seqs128
 reports/ai4ai_harness_v0.5_strict_safe_20261114.md                   # 性能批次（非 strict 门禁）
 reports/ai4ai_harness_v0.5_strict_lossless_safe120_20261114.json      # seqs128+b8192 全量 120 strict PASS
 reports/ai4ai_harness_v0.5_results_20261114.md
@@ -124,11 +125,12 @@ reports/ai4ai_harness_v0.5_results_20261114.md
 
 | batch | seqs | block | rows | status |
 |---|---|---|---|---|
-| 8192 | 128 | 16 | 5 | **PASS** |
+| 8192 | 128 | 16 | 5 / 120 | **PASS**（5/5，120/120） |
+| 9216 | 128 | 16 | 5 | **FAIL**（5 行全失败，17 token） |
 | 12288 | 128 | 16 | 5 | **FAIL**（5 行全失败，17 token） |
 | 16384 | 128 | 16/64 | 5/120 | **FAIL**（5 行 / 115/120） |
 
-结论：**严格性阈值在 8192 与 12288 之间**；12288 已经复现同样的 5 行失败，不需要再扫 14336。
+结论：**严格性阈值在 8192 与 9216 之间**；9216 已复现同样的 5 行失败，不需要再扫 10240/14336。
 
 ### 3.3 推论
 
