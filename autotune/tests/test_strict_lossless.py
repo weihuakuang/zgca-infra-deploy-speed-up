@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import unittest
 
-from autotune.strict_lossless import PROMPTS, compare_token_ids
+from autotune import config
+from autotune.strict_lossless import PROMPTS, compare_token_ids, load_trace_prompts
 
 
 class TestCompareTokenIds(unittest.TestCase):
@@ -28,6 +29,13 @@ class TestCompareTokenIds(unittest.TestCase):
     def test_prompts_nonempty(self) -> None:
         self.assertGreaterEqual(len(PROMPTS), 4)
         self.assertEqual(len(set(PROMPTS)), len(PROMPTS))
+
+    def test_load_trace_prompts(self) -> None:
+        trace = config.ROOT / "data" / "short_chat_1000.jsonl"
+        self.assertTrue(trace.is_file())
+        prompts = load_trace_prompts(str(trace), limit=3)
+        self.assertEqual(len(prompts), 3)
+        self.assertTrue(all(isinstance(p, str) and p for p in prompts))
 
 
 if __name__ == "__main__":

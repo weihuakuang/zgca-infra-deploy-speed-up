@@ -49,6 +49,20 @@ DEFAULT_TEARDOWN_GRACE = 10.0
 # ---------------------------------------------------------------------------
 # 纯比较
 # ---------------------------------------------------------------------------
+def load_trace_prompts(trace: str, limit: int = 120) -> List[str]:
+    """从统一 trace 读取前 N 条预渲染 prompt。"""
+    from bench.records.schema import load_jsonl
+
+    records = load_jsonl(trace)
+    if not records:
+        raise ValueError(f"trace 为空: {trace}")
+    n = max(1, int(limit))
+    prompts = [r.prompt for r in records[:n]]
+    if not prompts:
+        raise ValueError(f"trace 没有可用 prompt: {trace}")
+    return prompts
+
+
 def compare_token_ids(reference: Sequence[int], candidate: Sequence[int]) -> Dict[str, Any]:
     """逐 token 比较；返回 status/diffs/first_diff 等。"""
     ref = [int(x) for x in reference]
@@ -121,6 +135,18 @@ def _start_server(
     if proc.returncode != 0 or not match:
         raise RuntimeError(f"launch failed rc={proc.returncode}: {output[-800:]}")
     return int(match.group(1))
+
+
+def _wait_gpu_release(gpu: int, timeout_s: float = 90.0) -> None:
+    """等 GPU 显存回落到可启动下一服务的水平，避免 reference/candidate 重叠 OOM。"""
+    from autotune.runtime_guard import gpu_memory_used_mib
+
+    deadline = time.monotonic() + max(1.0, timeout_s)
+    while time.monotonic() < deadline:
+        used = gpu_memory_used_mib(gpu)
+        if used is None or used <= 5 * 1024:
+            return
+        time.sleep(2.0)
 
 
 def _stop_server(pid: int, grace_s: float = DEFAULT_TEARDOWN_GRACE) -> None:
@@ -206,6 +232,7 @@ def run_side(
         return collect(port, prompts, max_tokens, request_timeout)
     finally:
         _stop_server(pid)
+        _wait_gpu_release(gpu)
 
 
 # ---------------------------------------------------------------------------
@@ -220,6 +247,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ref-port", type=int, default=DEFAULT_REF_PORT)
     p.add_argument("--cand-port", type=int, default=DEFAULT_CAND_PORT)
     p.add_argument("--max-tokens", type=int, default=DEFAULT_MAX_TOKENS)
+    p.add_argument("--trace", default="", help="空 = 使用 8 条固定 prompt；非空 = 从 trace 读 prompt")
+    p.add_argument("--limit", type=int, default=120)
     p.add_argument("--ready-timeout", type=float, default=DEFAULT_READY_TIMEOUT)
     p.add_argument("--request-timeout", type=float, default=120.0)
     p.add_argument("--model", default=os.environ.get("ZGCA_MODEL", ""))
@@ -240,18 +269,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     root = args.root or str(config.ROOT)
 
     started = time.monotonic()
+    prompts = load_trace_prompts(args.trace, args.limit) if args.trace else list(PROMPTS)
     reference = run_side(
         args.reference_policy, args.ref_port, args.gpu, model, vllm_bin, root,
-        work, PROMPTS, args.max_tokens, args.ready_timeout, args.request_timeout,
+        work, prompts, args.max_tokens, args.ready_timeout, args.request_timeout,
     )
     candidate = run_side(
         args.candidate_policy, args.cand_port, args.gpu, model, vllm_bin, root,
-        work, PROMPTS, args.max_tokens, args.ready_timeout, args.request_timeout,
+        work, prompts, args.max_tokens, args.ready_timeout, args.request_timeout,
     )
 
     rows = []
     all_pass = True
-    for prompt, ref, cand in zip(PROMPTS, reference, candidate):
+    for prompt, ref, cand in zip(prompts, reference, candidate):
         if not ref["token_ids"] or not cand["token_ids"]:
             cmp = {
                 "status": "fail",
@@ -281,7 +311,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "mode": "strict_batch_invariant",
         "workload": "strict_prompts",
         "max_tokens": args.max_tokens,
-        "prompts": list(PROMPTS),
+        "trace": args.trace or "fixed_prompts",
+        "limit": args.limit if args.trace else len(PROMPTS),
+        "prompts": prompts,
         "reference_policy": str(args.reference_policy),
         "candidate_policy": str(args.candidate_policy),
         "rows": rows,
