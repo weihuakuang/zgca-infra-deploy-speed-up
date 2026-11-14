@@ -503,25 +503,39 @@ class HarnessLoop:
         return state
 
     # -- 阶段 4：propose / rank -------------------------------------------
-    def _propose(self, lessons: List[Lesson]) -> List[Candidate]:
+    def _propose(self, lessons: List[Lesson], round_id: str = "") -> List[Candidate]:
         proposer = self._get_proposer()
         build = getattr(proposer, "build", None)
         if build is None:
-            return _fallback_candidates(self._get_space(), self.n_candidates)
-        values = {
-            "space": self._get_space(),
-            "memory": self._get_memory(),
-            "mem": self._get_memory(),
-            "lessons": lessons,
-            "n": self.n_candidates,
-            "limit": self.n_candidates,
-            "seed": self.seed,
-        }
-        try:
-            candidates = _invoke(build, values, [self.n_candidates, self.seed])
-        except Exception:  # noqa: BLE001 - 提议器异常时用 anchors 兜底
-            return _fallback_candidates(self._get_space(), self.n_candidates)
-        return [c for c in (candidates or []) if isinstance(c, Candidate)]
+            candidates = _fallback_candidates(self._get_space(), self.n_candidates)
+        else:
+            values = {
+                "space": self._get_space(),
+                "memory": self._get_memory(),
+                "mem": self._get_memory(),
+                "lessons": lessons,
+                "n": self.n_candidates,
+                "limit": self.n_candidates,
+                "seed": self.seed,
+            }
+            try:
+                candidates = _invoke(build, values, [self.n_candidates, self.seed])
+            except Exception:  # noqa: BLE001 - 提议器异常时用 anchors 兜底
+                candidates = _fallback_candidates(self._get_space(), self.n_candidates)
+        out = [c for c in (candidates or []) if isinstance(c, Candidate)]
+        # 每轮给 candidate.id 加轮次前缀：真实 evaluator 的 run_id 由 candidate.id
+        # 生成，不加前缀会导致跨轮覆盖 evidence。
+        if round_id:
+            prefixed: List[Candidate] = []
+            for candidate in out:
+                if candidate.id.startswith(round_id + "_"):
+                    prefixed.append(candidate)
+                    continue
+                clone = Candidate.from_dict(candidate.to_dict())
+                clone.id = f"{round_id}_{candidate.id}"
+                prefixed.append(clone)
+            out = prefixed
+        return out
 
     def _rank(self, candidates: List[Candidate]) -> List[Candidate]:
         if not candidates:
@@ -678,7 +692,7 @@ class HarnessLoop:
             snapshot = self._update_space(lessons, history, self._space_version)
             self._write_snapshot(snapshot)
 
-            candidates = self._propose(lessons)
+            candidates = self._propose(lessons, round_id)
             ranked = self._rank(candidates)
 
             results: List[EvalResult] = []
