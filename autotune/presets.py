@@ -80,7 +80,9 @@ SHORT_CHAT_STRICT_SAFE_M78 = Preset(
         "baseline_vram_peak_gb": 68.95,
         "delta_throughput_pct": 1.5,
         "delta_e2e_p99_pct": -3.3,
+        "e2e_p99_delta_range_pct": [-3.3, -0.6, 0.1],
         "delta_vram_pct": -8.0,
+        "vram_delta_range_pct": [-8.0, -8.0, -8.0],
         "strict_rows": "120/120",
         "repeats": 3,
         "long_context_delta_e2e_p99_pct": -0.1,
@@ -91,10 +93,11 @@ SHORT_CHAT_STRICT_SAFE_M78 = Preset(
         "reports/ai4ai_harness_v0.5_strict_mem_repeat_20261114.md",
         "reports/ai4ai_harness_v0.5_strict_diagnosis_20261114.md",
         "reports/ai4ai_harness_v0.5_long_context_20261114.json",
+        "reports/ai4ai_harness_v0.5_crossbatch_20261114.md",
     ),
     note=(
-        "strict-safe 主候选：batch=8192 是 strict 阈值上限，>8192 会复现 5/120 失败；"
-        "long_context 上 E2E 持平、显存同样 -7.7%。"
+        "strict-safe 主候选：batch=8192 是 strict 阈值上限，>8192 会复现 5/120 失败。"
+        "显存三批稳定 -8.0%；E2E 三批 -3.3%/-0.6%/+0.1% 均在噪声内，口径是“不退化”。"
     ),
 )
 
@@ -160,8 +163,49 @@ AGENT_TOOL_C005 = Preset(
     note="agent_tool 默认候选；strict 尚未跑（session 模式 token 比对口径未定义）。",
 )
 
+# long_context：同一 strict-safe 形状；长上下文下只赚显存，不宣称加速
+LONG_CONTEXT_STRICT_SAFE_M78 = Preset(
+    name="long_context_strict_safe_m78",
+    workload="long_context",
+    policy=Policy(
+        block_size=16,
+        max_num_seqs=128,
+        max_num_batched_tokens=8192,
+        gpu_memory_utilization=0.78,
+        enable_prefix_caching=True,
+        kv_offloading_size_gib=0.0,
+        max_model_len=32768,
+    ),
+    strict_status="untested",
+    evidence={
+        "throughput_rps": 2.38,
+        "ttft_p99_ms": 2255.5,
+        "e2e_p99_ms": 4187.9,
+        "vram_peak_gb": 63.19,
+        "baseline_throughput_rps": 2.38,
+        "baseline_ttft_p99_ms": 2249.7,
+        "baseline_e2e_p99_ms": 4190.7,
+        "baseline_vram_peak_gb": 68.43,
+        "delta_throughput_pct": 0.2,
+        "delta_e2e_p99_pct": -0.1,
+        "delta_vram_pct": -7.7,
+        "repeats": 2,
+    },
+    sources=(
+        "reports/ai4ai_harness_v0.5_long_context_20261114.json",
+        "reports/ai4ai_harness_v0.5_long_context_coverage_20261114.md",
+    ),
+    note="10 条请求的小样本，只能宣称“不退化 + 显存 -7.7%”，不能宣称加速。",
+)
+
 PRESETS: Dict[str, Preset] = {
-    p.name: p for p in (SHORT_CHAT_STRICT_SAFE_M78, SHORT_CHAT_HIGH_GAIN_C004, AGENT_TOOL_C005)
+    p.name: p
+    for p in (
+        SHORT_CHAT_STRICT_SAFE_M78,
+        SHORT_CHAT_HIGH_GAIN_C004,
+        AGENT_TOOL_C005,
+        LONG_CONTEXT_STRICT_SAFE_M78,
+    )
 }
 
 _BY_WORKLOAD: Dict[str, List[str]] = {}

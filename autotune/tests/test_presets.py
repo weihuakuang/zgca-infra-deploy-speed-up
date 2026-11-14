@@ -36,7 +36,9 @@ class TestPresets(unittest.TestCase):
         items = presets.recommended("short_chat")
         self.assertEqual(items[0].strict_status, "pass")
         self.assertEqual(items[0].name, "short_chat_strict_safe_m78")
-        self.assertEqual(presets.recommended("long_context"), [])
+        lc = presets.recommended("long_context")
+        self.assertEqual([p.name for p in lc], ["long_context_strict_safe_m78"])
+        self.assertEqual(presets.recommended("no_such_workload"), [])
 
     def test_get_unknown_lists_choices(self) -> None:
         with self.assertRaises(KeyError) as ctx:
