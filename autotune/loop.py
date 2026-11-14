@@ -209,6 +209,7 @@ class HarnessLoop:
         top_k: int = DEFAULT_TOP_K,
         n_candidates: int = DEFAULT_N,
         seed: int = DEFAULT_SEED,
+        batch_id: Optional[str] = None,
         clock: Optional[Callable[[], float]] = None,
         machine: Optional[Dict[str, Any]] = None,
         workload_meta: Optional[Dict[str, Any]] = None,
@@ -225,6 +226,8 @@ class HarnessLoop:
         self.top_k = max(1, int(top_k))
         self.n_candidates = max(1, int(n_candidates))
         self.seed = int(seed)
+        # 每个 HarnessLoop 一个批次前缀，避免不同实验复用 r001_c000 证据目录。
+        self.batch_id = str(batch_id or datetime.now().strftime("%Y%m%d_%H%M%S"))
         self._clock = clock or time.monotonic
         self.machine = dict(machine or config.MACHINE)
         self.workload_meta = dict(workload_meta or config.WORKLOAD)
@@ -523,16 +526,19 @@ class HarnessLoop:
             except Exception:  # noqa: BLE001 - 提议器异常时用 anchors 兜底
                 candidates = _fallback_candidates(self._get_space(), self.n_candidates)
         out = [c for c in (candidates or []) if isinstance(c, Candidate)]
-        # 每轮给 candidate.id 加轮次前缀：真实 evaluator 的 run_id 由 candidate.id
-        # 生成，不加前缀会导致跨轮覆盖 evidence。
+        # 每轮给 candidate.id 加批次 + 轮次前缀：真实 evaluator 的 run_id 由
+        # candidate.id 生成，不加前缀会导致跨轮/跨实验覆盖 evidence。
+        prefix = self.batch_id
         if round_id:
+            prefix = f"{prefix}_{round_id}" if prefix else round_id
+        if prefix:
             prefixed: List[Candidate] = []
             for candidate in out:
-                if candidate.id.startswith(round_id + "_"):
+                if candidate.id.startswith(prefix + "_"):
                     prefixed.append(candidate)
                     continue
                 clone = Candidate.from_dict(candidate.to_dict())
-                clone.id = f"{round_id}_{candidate.id}"
+                clone.id = f"{prefix}_{candidate.id}"
                 prefixed.append(clone)
             out = prefixed
         return out
@@ -753,6 +759,7 @@ class HarnessLoop:
                 stop_reason=reason if stop else None,
                 budget={
                     "index": index,
+                    "batch_id": self.batch_id,
                     "elapsed_s": round(elapsed_s, 3),
                     "budget_min": self.budget_min,
                     "candidates": len(candidates),
@@ -954,6 +961,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--top", type=int, default=DEFAULT_TOP_K)
     parser.add_argument("--n", type=int, default=DEFAULT_N)
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument("--batch-id", default="", help="证据批次前缀；默认按时间生成")
     parser.add_argument("--fake", action="store_true")
     parser.add_argument("--no-sanity", action="store_true")
     parser.add_argument(
@@ -998,6 +1006,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         top_k=args.top,
         n_candidates=args.n,
         seed=args.seed,
+        batch_id=args.batch_id or None,
     )
     report = loop.run(rounds=args.rounds)
     payload = {
