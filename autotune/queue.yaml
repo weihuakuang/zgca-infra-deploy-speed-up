@@ -1,0 +1,26 @@
+# autotune orchestrator 队列示例
+# 用法：
+#   python3 -c "from autotune.orchestrator import Orchestrator; \
+#       print([r.to_dict() for r in Orchestrator(queue_path='autotune/queue.yaml').run()])"
+# 规则：同一 gpu 串行，不同 gpu 并行；port / db / output_dir 必须彼此隔离。
+jobs:
+  - job_id: gpu0-short-chat-fake
+    gpu: 0
+    port: 8100
+    workload: short_chat
+    rounds: 3
+    budget_min: 20
+    db: autotune/runs/orchestrator/gpu0-short-chat.db
+    output_dir: autotune/runs/orchestrator/gpu0-short-chat
+    fake: true
+    no_sanity: true
+  - job_id: gpu1-short-chat
+    gpu: 1
+    port: 8110
+    workload: short_chat
+    rounds: 5
+    budget_min: 90
+    db: autotune/runs/orchestrator/gpu1-short-chat.db
+    output_dir: autotune/runs/orchestrator/gpu1-short-chat
+    fake: false
+    no_sanity: true
