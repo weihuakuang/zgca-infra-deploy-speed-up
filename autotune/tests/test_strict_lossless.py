@@ -36,6 +36,9 @@ class TestCompareTokenIds(unittest.TestCase):
         prompts = load_trace_prompts(str(trace), limit=3)
         self.assertEqual(len(prompts), 3)
         self.assertTrue(all(isinstance(p, str) and p for p in prompts))
+        selected = load_trace_prompts(str(trace), rows=[0, 2, 4])
+        self.assertEqual(len(selected), 3)
+        self.assertEqual(selected[0], prompts[0])
 
 
 if __name__ == "__main__":

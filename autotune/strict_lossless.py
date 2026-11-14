@@ -49,15 +49,25 @@ DEFAULT_TEARDOWN_GRACE = 10.0
 # ---------------------------------------------------------------------------
 # 纯比较
 # ---------------------------------------------------------------------------
-def load_trace_prompts(trace: str, limit: int = 120) -> List[str]:
-    """从统一 trace 读取前 N 条预渲染 prompt。"""
+def load_trace_prompts(trace: str, limit: int = 120,
+                       rows: Optional[Sequence[int]] = None) -> List[str]:
+    """从统一 trace 读取 prompt；rows 给定时只取这些 0-based 下标。"""
     from bench.records.schema import load_jsonl
 
     records = load_jsonl(trace)
     if not records:
         raise ValueError(f"trace 为空: {trace}")
-    n = max(1, int(limit))
-    prompts = [r.prompt for r in records[:n]]
+    if rows is not None:
+        indices = [int(i) for i in rows]
+        if not indices:
+            raise ValueError("rows 不能为空")
+        for i in indices:
+            if i < 0 or i >= len(records):
+                raise IndexError(f"row 越界: {i} (trace 共 {len(records)} 条)")
+        prompts = [records[i].prompt for i in indices]
+    else:
+        n = max(1, int(limit))
+        prompts = [r.prompt for r in records[:n]]
     if not prompts:
         raise ValueError(f"trace 没有可用 prompt: {trace}")
     return prompts
@@ -249,6 +259,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-tokens", type=int, default=DEFAULT_MAX_TOKENS)
     p.add_argument("--trace", default="", help="空 = 使用 8 条固定 prompt；非空 = 从 trace 读 prompt")
     p.add_argument("--limit", type=int, default=120)
+    p.add_argument("--rows", default="", help="逗号分隔的 0-based trace 行号；空 = 用前 limit 条")
     p.add_argument("--ready-timeout", type=float, default=DEFAULT_READY_TIMEOUT)
     p.add_argument("--request-timeout", type=float, default=120.0)
     p.add_argument("--model", default=os.environ.get("ZGCA_MODEL", ""))
@@ -269,7 +280,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     root = args.root or str(config.ROOT)
 
     started = time.monotonic()
-    prompts = load_trace_prompts(args.trace, args.limit) if args.trace else list(PROMPTS)
+    selected_rows = [int(x) for x in str(args.rows).split(",") if x.strip()] if args.rows else None
+    prompts = (
+        load_trace_prompts(args.trace, args.limit, rows=selected_rows)
+        if args.trace else list(PROMPTS)
+    )
     reference = run_side(
         args.reference_policy, args.ref_port, args.gpu, model, vllm_bin, root,
         work, prompts, args.max_tokens, args.ready_timeout, args.request_timeout,
@@ -313,6 +328,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "max_tokens": args.max_tokens,
         "trace": args.trace or "fixed_prompts",
         "limit": args.limit if args.trace else len(PROMPTS),
+        "rows": selected_rows,
         "prompts": prompts,
         "reference_policy": str(args.reference_policy),
         "candidate_policy": str(args.candidate_policy),
