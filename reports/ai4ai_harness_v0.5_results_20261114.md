@@ -117,6 +117,15 @@ plan → analyze → space.update → propose → rank
 > `c004` 的三次 E2E 落在 4963.5–4985.8 ms，CV 0.18%；`m78` 的显存三次完全一致 63.43 GB。  
 > 这说明两个 Pareto 点都可复现，不是单次偶然。
 
+## 4.6 真机 sanity smoke
+
+- baseline 先用 4 条固定 greedy prompt 写参考；
+- `c004` 在同一服务口径下对比，结果：`sanity_lossless = True`；
+- `c004` 本轮：E2E p99 5051.0 ms、13.0 rps、69.6 GB，verdict `ok`。
+
+> 这是 **4 条 sanity**，不是 strict 无损门禁；但它至少证明本轮加速不是“输出明显变了”。  
+> 严格门禁仍需 `VLLM_BATCH_INVARIANT=1` 参考 + 全量 token 对照。
+
 ## 5. 自迭代证据：lesson 真的改了搜索空间
 
 把 baseline ×3、Round 2、首轮 MVP 低并发记录合并成 33 条历史，跑 2 轮真机 loop（batch `loop2v2`）。
@@ -212,7 +221,7 @@ m80   5931.6 ms / 13.00 rps / 65.00 GB
 ## 8. 限制（必须写清）
 
 - 只用 `short_chat` 120 条子集、C=64；baseline、`c004`、`m78` 各做了 3 次，其余候选为单次。
-- `--no-sanity`：本轮**没有**严格无损证据；不能宣称“无损加速”。
+- 主实验 `--no-sanity`；另做了 4 条 sanity smoke（`c004` 通过），但仍**不是 strict 无损门禁**，不能宣称“无损加速”。
 - 只用了 GPU1；GPU0 被另一个实验占用，未做双卡/PD/TP。
 - `m78` 与 baseline 的 E2E 差异在噪声内（-1.1%，CV 0.83%），显存差异是明确的；`c004` 的延迟差异远大于噪声。
 - 自迭代只跑 2 轮；surrogate/meta 的长期收益尚未验证。
@@ -242,6 +251,7 @@ results/autotune_baseline_repeat_20261114_131724/
 results/autotune_round2_20261114_132304/
 results/autotune_loop_real2v2_20261114_134508/
 results/autotune_repeat_20261114_135948/   # c004 ×3 / m78 ×3 / base ×1
+results/sanity_smoke_20261114_140801/      # baseline 写参考，c004 sanity 通过
   report.json
   mvp.db
   console.log
