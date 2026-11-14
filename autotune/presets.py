@@ -157,12 +157,20 @@ AGENT_TOOL_C005 = Preset(
         "delta_ttft_p99_pct": -80.0,
         "delta_e2e_p99_pct": -38.0,
         "repeats": 3,
+        "plateau_e2e_p99_range_ms": [2094.3, 2114.5],
+        "plateau_variants": [
+            "block32/seqs24", "block32/seqs32", "seqs32/mem0.88", "seqs24/mem0.90", "batch16384"
+        ],
     },
     sources=(
         "reports/ai4ai_harness_v0.5_agent_tool_repeat_20261114.md",
+        "reports/ai4ai_harness_v0.5_agent_plateau_20261114.md",
         "reports/ai4ai_harness_v0.5_results_20261114.md",
     ),
-    note="agent_tool 默认候选；strict 尚未跑（session 模式 token 比对口径未定义）。",
+    note=(
+        "agent_tool 默认候选；strict 尚未跑（session 模式 token 比对口径未定义）。"
+        "seqs≥24 + mem≥0.88 + prefix on 之后进入平台期，多个邻近配置 E2E 差异 <1%。"
+    ),
 )
 
 # long_context：同一 strict-safe 形状；长上下文下只赚显存，不宣称加速

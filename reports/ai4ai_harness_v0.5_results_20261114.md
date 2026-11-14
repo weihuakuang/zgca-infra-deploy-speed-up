@@ -329,6 +329,27 @@ policy: 64 block / 16 seqs / 8192 batch / 0.85 mem / prefix on
 
 证据：`reports/ai4ai_harness_v0.5_agent_tool_loop_20261114.md` / `.json`、`reports/ai4ai_harness_v0.5_agent_tool_repeat_20261114.md`。
 
+### 4.9.2 平台期：再调参也没有收益
+
+在同批 base 上扫 8 个邻近配置（block 32/64、seqs 24/32、batch 8192/16384、mem 0.88/0.90）：
+
+| 候选 | Δ吞吐 | ΔTTFT p99 | ΔE2E p99 | 显存 |
+|---|---|---|---|---|
+| c005 | +9.4% | -80.6% | -38.4% | 70.46 |
+| block32/seqs24 | +9.4% | -80.6% | -38.4% | 69.65→70.46* |
+| block32/seqs32 | +9.6% | -80.9% | -38.4% | 69.65→70.51* |
+| seqs32/mem0.88 | +9.1% | -80.0% | -38.0% | 69.65 |
+| seqs24/mem0.90 | +9.4% | -80.6% | -38.5% | 72.05 |
+| batch16384 | +9.4% | -80.6% | -38.5% | 69.70 |
+
+\* 第一轮看到 block32 省 0.8GB，第二轮重复回到 70.46–70.51 → 是采样噪声。
+
+- 六个候选的 E2E 全落在 **2098.3–2114.5ms（跨度 0.8%）**，TTFT 全在 380–397ms；
+- 收益是**台阶**：seqs≥24 后 E2E 从 3.41s 直接掉到 2.10s，继续调参不再改善；
+- 结论：c005 的 -38% 是平台期可复现结论，不是 knife-edge 调参；保留 c005 作 agent_tool 默认。
+
+证据：`reports/ai4ai_harness_v0.5_agent_plateau_20261114.md`。
+
 ## 4.10 agent_tool offload retention（8/16 GiB）
 
 在 c005（24 seqs / 8192 batch / 0.88 mem / prefix on）上测试 CPU offload：
