@@ -29,7 +29,7 @@ E2E p99   5989.5 ± 49.9 ms      CV 0.83%
 > `c004` 用 +0.7% 显存换 **-17.3% E2E p99**，属于延迟端的 Pareto 点。
 
 **agent_tool 搜索**：`c005`（24 seqs / 0.88 mem / prefix on）相对 baseline：
-**E2E p99 -38.3%、TTFT p99 -80.4%、吞吐 +9.9%**，显存 +2.3%。
+**E2E p99 -38.0%（×3 均值）、TTFT p99 -80.0%、吞吐 +9.9%**，显存 +3.5%。
 
 **严格性**：c004（batch=16384）120 条 strict 为 **115/120（5 条失败，17 token）**；**strict-safe s128_m78（batch=8192 / mem 0.78）120/120 PASS**，同批 **显存 -8.0%、E2E -3.3%**。大收益 c004 与全量 strict 仍不可兼得，但 strict-safe 已有可用的低显存点。
 
@@ -311,10 +311,22 @@ policy: 64 block / 16 seqs / 8192 batch / 0.85 mem / prefix on
 - `c022`：吞吐 +9.7%，TTFT p99 -79.9%，E2E p99 -38.1%，显存 +2.4%；
 - 低并发 `c002/c017`（seqs=8）明显更差；`c021`（block 128）只换来 0.4GB 显存，E2E 略差。
 
-> 本轮验证的是 **prefix-retention + 高并发** 的 retention proxy；真正的 TTL pinning（工具等待期把 KV 钉在 GPU）还没有实现，需要调度器级 hook。  
+### 4.9.1 c005 三次重复
+
+| 候选 | 吞吐 | TTFT p99 | E2E p99 | 显存 |
+|---|---|---|---|---|
+| base（同批） | 4.13 | 1987.5 | 3406.3 | 68.10 |
+| **c005 ×3** | **4.54 ± 0.00** | **397.4 ± 11.2** | **2113.4 ± 9.5** | 70.49 ± 0.04 |
+
+相对同批 base：
+
+- 吞吐 **+9.9%**，TTFT p99 **-80.0%**，E2E p99 **-38.0%**，显存 +3.5%；
+- E2E CV 0.45%，优势不是单次噪声。
+
+> 本轮验证的是 **prefix-retention + 高并发** 的 retention proxy；真正的 TTL pinning 已在 §4.11 实现并实测，但在当前负载上负收益。  
 > agent_tool loop 两轮 `lessons=[]`（历史只有 1 条 baseline，分组不足），但 proposer 仍通过 anchors/变异找到了 c005。
 
-证据：`reports/ai4ai_harness_v0.5_agent_tool_loop_20261114.md` / `.json`。
+证据：`reports/ai4ai_harness_v0.5_agent_tool_loop_20261114.md` / `.json`、`reports/ai4ai_harness_v0.5_agent_tool_repeat_20261114.md`。
 
 ## 4.10 agent_tool offload retention（8/16 GiB）
 
