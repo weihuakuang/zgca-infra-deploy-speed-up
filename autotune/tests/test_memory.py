@@ -12,14 +12,26 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict
 
-from autotune.contracts import Candidate, EvalResult, Policy, RunRecord
+from autotune.contracts import (
+    Candidate,
+    EvalResult,
+    Policy,
+    RoundRecord,
+    RunRecord,
+    SpaceSnapshot,
+)
 from autotune.memory import (
     Memory,
     add_lesson,
     init_db,
+    init_round_tables,
+    insert_round,
     insert_run,
+    insert_snapshot,
     list_lessons,
+    list_rounds,
     list_runs,
+    list_snapshots,
     make_record,
     query_runs,
     seed_database,
@@ -280,6 +292,125 @@ class TestMemoryStorage(unittest.TestCase):
         self.assertEqual([r.run_id for r in memory.query("short_chat")], ["m1"])
         self.assertEqual([r.run_id for r in memory.list_runs("m")], ["m1"])
         self.assertEqual(len(list_lessons(self.db, "m1")), 1)
+
+
+class TestRoundAndSnapshotTables(unittest.TestCase):
+    """v0.5 rounds / space_snapshots 的建表、幂等与 JSON 往返。"""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db = Path(self.tmp.name) / "nested" / "mvp.db"
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def _round(self, round_id: str = "r1", started_at: str = "2026-11-14T00:00:00+00:00") -> RoundRecord:
+        return RoundRecord(
+            round_id=round_id,
+            workload="short_chat",
+            plan={"workload": "short_chat", "direction": "seqs", "备注": "高并发"},
+            space_version="v1",
+            candidates=["c1", "c2"],
+            evaluated=["c1"],
+            lessons=["L-r1-oom-condition-oom"],
+            stop_reason=None,
+            budget={"minutes": 30, "备注": "预算"},
+            started_at=started_at,
+            finished_at=started_at,
+        )
+
+    def test_init_round_tables_is_idempotent(self) -> None:
+        init_round_tables(self.db)
+        init_round_tables(self.db)
+        self.assertTrue(self.db.exists())
+        with sqlite3.connect(str(self.db)) as conn:
+            names = {row[0] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'")}
+        self.assertIn("rounds", names)
+        self.assertIn("space_snapshots", names)
+
+    def test_round_round_trip_and_idempotent_write(self) -> None:
+        record = self._round()
+        insert_round(self.db, record)
+        insert_round(self.db, record)
+        rows = list_rounds(self.db)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].to_dict(), record.to_dict())
+        self.assertIsNone(rows[0].stop_reason)
+
+        with sqlite3.connect(str(self.db)) as conn:
+            raw = conn.execute("SELECT plan FROM rounds WHERE round_id='r1'").fetchone()[0]
+        self.assertIn("高并发", raw)  # ensure_ascii=False
+
+    def test_insert_round_replaces_same_id(self) -> None:
+        insert_round(self.db, self._round())
+        changed = self._round()
+        changed.stop_reason = "patience"
+        changed.finished_at = "2026-11-14T01:00:00+00:00"
+        insert_round(self.db, changed)
+        rows = list_rounds(self.db)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].stop_reason, "patience")
+
+    def test_list_rounds_prefix_and_order(self) -> None:
+        insert_round(self.db, self._round("r2", "2026-11-14T02:00:00+00:00"))
+        insert_round(self.db, self._round("r1", "2026-11-14T01:00:00+00:00"))
+        insert_round(self.db, self._round("other", "2026-11-14T03:00:00+00:00"))
+        self.assertEqual([r.round_id for r in list_rounds(self.db)], ["r1", "r2", "other"])
+        self.assertEqual([r.round_id for r in list_rounds(self.db, "r")], ["r1", "r2"])
+
+    def test_snapshot_round_trip_and_replace(self) -> None:
+        snapshot = SpaceSnapshot(
+            version="v1",
+            parent="v0",
+            space={"weights": {"max_num_seqs": 1.0}, "备注": "中文"},
+            change_reason="low_throughput_family",
+            created_at="2026-11-14T00:00:00+00:00",
+        )
+        insert_snapshot(self.db, snapshot)
+        insert_snapshot(self.db, snapshot)
+        rows = list_snapshots(self.db)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].to_dict(), snapshot.to_dict())
+
+        updated = SpaceSnapshot(
+            version="v1",
+            parent="v0",
+            space={"weights": {"max_num_seqs": 0.5}},
+            change_reason="manual",
+            created_at="2026-11-14T00:30:00+00:00",
+        )
+        insert_snapshot(self.db, updated)
+        rows = list_snapshots(self.db)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].change_reason, "manual")
+
+    def test_list_snapshots_order(self) -> None:
+        insert_snapshot(self.db, SpaceSnapshot(
+            version="v2", parent="v1", space={},
+            created_at="2026-11-14T02:00:00+00:00"))
+        insert_snapshot(self.db, SpaceSnapshot(
+            version="v1", parent="v0", space={},
+            created_at="2026-11-14T01:00:00+00:00"))
+        self.assertEqual([s.version for s in list_snapshots(self.db)], ["v1", "v2"])
+
+    def test_type_guard(self) -> None:
+        with self.assertRaises(TypeError):
+            insert_round(self.db, _record("not-a-round"))  # type: ignore[arg-type]
+        with self.assertRaises(TypeError):
+            insert_snapshot(self.db, _record("not-a-snapshot"))  # type: ignore[arg-type]
+
+    def test_memory_class_wrapper(self) -> None:
+        memory = Memory(self.db)
+        memory.insert_round(self._round("m1"))
+        memory.insert_snapshot(SpaceSnapshot(
+            version="vm1", parent="", space={"a": 1},
+            created_at="2026-11-14T00:00:00+00:00"))
+        self.assertEqual([r.round_id for r in memory.list_rounds("m")], ["m1"])
+        self.assertEqual([s.version for s in memory.list_snapshots()], ["vm1"])
+        # 原有 runs/lessons 行为不受影响
+        memory.insert(_record("keep"))
+        self.assertEqual([r.run_id for r in memory.list_runs()], ["keep"])
 
 
 class TestSeedImport(unittest.TestCase):

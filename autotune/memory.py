@@ -1,9 +1,14 @@
-"""SQLite 记忆库：历史 run 记录 + 经验教训（lessons）。
+"""SQLite 记忆库：历史 run 记录 + 经验教训（lessons）+ 自迭代轮次。
 
-两张表（见 CONTRACT.md §4.2）：
+v0.4 两张表（见 CONTRACT.md §4.2）：
 
 - ``runs``：一行 = 一次完整评估（RunRecord）
 - ``lessons``：一行 = 一条可复用的经验（成功/失败模式）
+
+v0.5 追加两张表（见 CONTRACT.md §5.5 A）：
+
+- ``rounds``：一行 = 一轮自迭代（RoundRecord）
+- ``space_snapshots``：一行 = 一个搜索空间版本（SpaceSnapshot）
 
 JSON 列一律 `ensure_ascii=False`，方便报告里直接展示中文键值。
 本模块只做本地 SQLite 读写，不读 GPU、不联网。
@@ -18,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Union
 
-from autotune.contracts import Candidate, EvalResult, RunRecord
+from autotune.contracts import Candidate, EvalResult, RoundRecord, RunRecord, SpaceSnapshot
 
 DBPath = Union[str, Path]
 
@@ -44,6 +49,31 @@ CREATE TABLE IF NOT EXISTS lessons (
 );
 CREATE INDEX IF NOT EXISTS idx_runs_ts ON runs(ts);
 CREATE INDEX IF NOT EXISTS idx_lessons_run_id ON lessons(run_id);
+"""
+
+_ROUND_SCHEMA = """
+CREATE TABLE IF NOT EXISTS rounds (
+  round_id TEXT PRIMARY KEY,
+  workload TEXT NOT NULL,
+  plan TEXT NOT NULL,
+  space_version TEXT NOT NULL,
+  candidates TEXT NOT NULL,
+  evaluated TEXT NOT NULL,
+  lessons TEXT NOT NULL,
+  stop_reason TEXT,
+  budget TEXT NOT NULL,
+  started_at TEXT NOT NULL,
+  finished_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS space_snapshots (
+  version TEXT PRIMARY KEY,
+  parent TEXT NOT NULL,
+  space TEXT NOT NULL,
+  change_reason TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_rounds_workload ON rounds(workload);
+CREATE INDEX IF NOT EXISTS idx_snapshots_created ON space_snapshots(created_at);
 """
 
 _RUN_COLUMNS = (
@@ -130,6 +160,12 @@ def init_db(db_path: DBPath) -> None:
     """创建 ``runs`` / ``lessons`` 表与索引（幂等）。"""
     with _db(db_path) as conn:
         conn.executescript(_SCHEMA)
+
+
+def init_round_tables(db_path: DBPath) -> None:
+    """创建 v0.5 的 ``rounds`` / ``space_snapshots`` 表与索引（幂等）。"""
+    with _db(db_path) as conn:
+        conn.executescript(_ROUND_SCHEMA)
 
 
 # ---------------------------------------------------------------------------
@@ -250,6 +286,7 @@ class Memory:
         """打开/初始化数据库（表不存在则创建）。"""
         self.db_path = Path(db_path)
         init_db(self.db_path)
+        init_round_tables(self.db_path)
 
     def insert(self, record: RunRecord) -> None:
         """插入或替换一条 run 记录（``run_id`` 主键去重）。"""
@@ -266,6 +303,22 @@ class Memory:
     def list_runs(self, prefix: str = "") -> List[RunRecord]:
         """按 ``run_id`` 前缀列出记录（``ts`` 倒序）。"""
         return list_runs(self.db_path, prefix=prefix)
+
+    def insert_round(self, record: RoundRecord) -> None:
+        """插入或替换一轮 ``RoundRecord``（``round_id`` 去重）。"""
+        insert_round(self.db_path, record)
+
+    def insert_snapshot(self, snapshot: SpaceSnapshot) -> None:
+        """插入或替换一个 ``SpaceSnapshot``（``version`` 去重）。"""
+        insert_snapshot(self.db_path, snapshot)
+
+    def list_rounds(self, prefix: str = "") -> List[RoundRecord]:
+        """按 ``round_id`` 前缀列出轮次（``started_at`` 正序）。"""
+        return list_rounds(self.db_path, prefix=prefix)
+
+    def list_snapshots(self) -> List[SpaceSnapshot]:
+        """列出所有空间快照（``created_at`` 正序）。"""
+        return list_snapshots(self.db_path)
 
 
 # ---------------------------------------------------------------------------
@@ -344,6 +397,140 @@ def list_runs(db_path: DBPath, prefix: str = "") -> List[RunRecord]:
                 "SELECT * FROM runs ORDER BY ts DESC, run_id ASC"
             ).fetchall()
     return [_row_to_record(row) for row in rows]
+
+
+# ---------------------------------------------------------------------------
+# v0.5：RoundRecord / SpaceSnapshot <-> 行
+# ---------------------------------------------------------------------------
+_ROUND_COLUMNS = (
+    "round_id",
+    "workload",
+    "plan",
+    "space_version",
+    "candidates",
+    "evaluated",
+    "lessons",
+    "stop_reason",
+    "budget",
+    "started_at",
+    "finished_at",
+)
+
+_SNAPSHOT_COLUMNS = (
+    "version",
+    "parent",
+    "space",
+    "change_reason",
+    "created_at",
+)
+
+
+def _round_to_values(record: RoundRecord) -> tuple:
+    return (
+        str(record.round_id),
+        str(record.workload),
+        _dumps(record.plan),
+        str(record.space_version),
+        _dumps(list(record.candidates or [])),
+        _dumps(list(record.evaluated or [])),
+        _dumps(list(record.lessons or [])),
+        None if record.stop_reason is None else str(record.stop_reason),
+        _dumps(record.budget),
+        str(record.started_at),
+        str(record.finished_at),
+    )
+
+
+def _row_to_round(row: sqlite3.Row) -> RoundRecord:
+    return RoundRecord(
+        round_id=row["round_id"],
+        workload=row["workload"],
+        plan=_loads(row["plan"], {}),
+        space_version=row["space_version"],
+        candidates=_loads(row["candidates"], []),
+        evaluated=_loads(row["evaluated"], []),
+        lessons=_loads(row["lessons"], []),
+        stop_reason=row["stop_reason"],
+        budget=_loads(row["budget"], {}),
+        started_at=row["started_at"],
+        finished_at=row["finished_at"],
+    )
+
+
+def _snapshot_to_values(snapshot: SpaceSnapshot) -> tuple:
+    return (
+        str(snapshot.version),
+        str(snapshot.parent),
+        _dumps(snapshot.space),
+        str(snapshot.change_reason),
+        str(snapshot.created_at),
+    )
+
+
+def _row_to_snapshot(row: sqlite3.Row) -> SpaceSnapshot:
+    return SpaceSnapshot(
+        version=row["version"],
+        parent=row["parent"],
+        space=_loads(row["space"], {}),
+        change_reason=row["change_reason"],
+        created_at=row["created_at"],
+    )
+
+
+def insert_round(db_path: DBPath, record: RoundRecord) -> None:
+    """插入或替换一轮 ``RoundRecord``（``round_id`` 主键，重复写入幂等）。"""
+    if not isinstance(record, RoundRecord):
+        raise TypeError(f"record 必须是 RoundRecord: {type(record).__name__}")
+    init_round_tables(db_path)
+    placeholders = ", ".join("?" for _ in _ROUND_COLUMNS)
+    sql = (
+        f"INSERT OR REPLACE INTO rounds ({', '.join(_ROUND_COLUMNS)}) "
+        f"VALUES ({placeholders})"
+    )
+    with _db(db_path) as conn:
+        conn.execute(sql, _round_to_values(record))
+
+
+def insert_snapshot(db_path: DBPath, snapshot: SpaceSnapshot) -> None:
+    """插入或替换一个 ``SpaceSnapshot``（``version`` 主键，重复写入幂等）。"""
+    if not isinstance(snapshot, SpaceSnapshot):
+        raise TypeError(f"snapshot 必须是 SpaceSnapshot: {type(snapshot).__name__}")
+    init_round_tables(db_path)
+    placeholders = ", ".join("?" for _ in _SNAPSHOT_COLUMNS)
+    sql = (
+        f"INSERT OR REPLACE INTO space_snapshots ({', '.join(_SNAPSHOT_COLUMNS)}) "
+        f"VALUES ({placeholders})"
+    )
+    with _db(db_path) as conn:
+        conn.execute(sql, _snapshot_to_values(snapshot))
+
+
+def list_rounds(db_path: DBPath, prefix: str = "") -> List[RoundRecord]:
+    """列出轮次；``prefix`` 非空时按 ``round_id`` 前缀过滤。"""
+    init_round_tables(db_path)
+    with _db(db_path) as conn:
+        if prefix:
+            pattern = _escape_like(str(prefix)) + "%"
+            rows = conn.execute(
+                "SELECT * FROM rounds WHERE round_id LIKE ? ESCAPE '\\' "
+                "ORDER BY started_at ASC, round_id ASC",
+                (pattern,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM rounds ORDER BY started_at ASC, round_id ASC"
+            ).fetchall()
+    return [_row_to_round(row) for row in rows]
+
+
+def list_snapshots(db_path: DBPath) -> List[SpaceSnapshot]:
+    """列出全部空间快照（``created_at`` 正序，``version`` 稳定兜底）。"""
+    init_round_tables(db_path)
+    with _db(db_path) as conn:
+        rows = conn.execute(
+            "SELECT * FROM space_snapshots ORDER BY created_at ASC, version ASC"
+        ).fetchall()
+    return [_row_to_snapshot(row) for row in rows]
 
 
 def seed_database(db_path: DBPath, results_root: str = "results") -> int:
