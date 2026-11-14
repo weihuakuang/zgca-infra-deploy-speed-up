@@ -26,12 +26,38 @@ openevolve 就是让AI这种智能体自动设计优化的时候可以参考上�
 - [实验：真实 τ-bench 轨迹](docs/exp_20261108_tau_bench.md) —— 真实任务/标注动作/真实观测，TTFT 43.8ms、前缀命中 97.8%
 - [实验：真实 SWE-bench 长上下文](docs/exp_20261109_swe_bench.md) —— 50+10 条真实 issue，8.11 req/s、TTFT 62.7ms
 - [AI for AI Infra Harness v0.5 首轮结果](reports/ai4ai_harness_v0.5_results_20261114.md) —— 自迭代 loop、lesson 生效、延迟 -17.3% / 显存 -8.0% 两个 Pareto 点
+- [strict 无损诊断与 batch 边界](reports/ai4ai_harness_v0.5_strict_diagnosis_20261114.md) —— `batch>8192` 即非全量 strict；`8192` 下 120/120 通过
+- [agent_tool 调参平台期](reports/ai4ai_harness_v0.5_agent_plateau_20261114.md) —— 6 个邻近配置 E2E 跨度 0.8%，-38% 收益可复现
+- [跨批次稳定性复核](reports/ai4ai_harness_v0.5_crossbatch_20261114.md) —— 显存 -8.0% 三批可复现；E2E 只在噪声内；否掉一个假收益
+- [long_context 覆盖](reports/ai4ai_harness_v0.5_long_context_coverage_20261114.md) —— strict-safe 配置在长上下文下同样只赚显存（-7.7%）
 - [起点代码与守卫](docs/start_code_20261108.md) —— engine/ 可改区边界、冻结/白名单校验、fork 迁移计划
 - [任务 Checklist 与进度](docs/checklist_20261108.md) —— 文档任务逐条对照、现有实验结果、下一步优先级
 - [服务器环境盘点](docs/server_inventory.md) —— 三台可达 GPU 机、权重位置、环境差距清单
 - [基线配置与前期资料](docs/prior_art.md) —— 两套可直接复制的启动命令、参数表、LMCache / OpenEvolve
 - [评测入口接口设计](docs/eval_harness_design.md) —— 统一数据/结果 JSON、适配器、插桩层、首周排期
 - 计划原件：`模型部署中间层优化基准_研究实施计划.docx`
+
+## 已验证配置（presets）
+
+```bash
+# 列出已验证配置（含 strict 状态与证据口径）
+python3 -m autotune presets
+python3 -m autotune presets --workload short_chat --json
+
+# 把 preset 直接作为候选跑（会与 propose 的候选合并）
+python3 -m autotune run --workload short_chat --preset short_chat_strict_safe_m78 \
+  --gpu 1 --port 8011 --db /tmp/mvp.db --report-out /tmp/report.md \
+  --model "$ZGCA_MODEL" --vllm-bin "$ZGCA_VLLM_BIN" --root "$ZGCA_ROOT"
+```
+
+| preset | workload | strict | 结论 |
+|---|---|---|---|
+| `short_chat_strict_safe_m78` | short_chat | **120/120 pass** | 显存 -8.0%、E2E 不退化（三批） |
+| `short_chat_high_gain_c004` | short_chat | 115/120 partial | E2E -17%，只能标“非全量 strict” |
+| `agent_tool_c005` | agent_tool | untested | E2E -38%、TTFT -80%、吞吐 +9.9%（×3） |
+| `long_context_strict_safe_m78` | long_context | untested | 显存 -7.7%、E2E 持平 |
+
+代码入口：`autotune/presets.py`（每条 preset 绑定指标 + 证据路径 + strict 状态）。
 
 ## 首周（2026-11-09 ~ 11-13）
 
