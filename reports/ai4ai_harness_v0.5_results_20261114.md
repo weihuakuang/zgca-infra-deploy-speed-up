@@ -63,7 +63,7 @@ plan → analyze → space.update → propose → rank
 | `orchestrator.py` | 两卡队列（本轮未启用双卡） |
 | `lossless.py` / `workloads.py` | 无损门禁接口 + 3 个 workload profile |
 
-测试：`python3 -m unittest discover -s autotune/tests -t .` → **298 tests OK**。
+测试：`python3 -m unittest discover -s autotune/tests -t .` → **301 tests OK**。
 
 ---
 
@@ -151,6 +151,35 @@ elapsed: 201.6 s
 
 > 这是 batch-invariant 参考下的 token 级严格比对，但只覆盖 8 条固定 prompt；  
 > 还不是 120 条 trace 全量 token 门禁。
+
+## 4.8 agent_tool baseline（session 模式）
+
+Evaluator 已接 `workloads.load_workload`：trace / mode / concurrency / limit 由 profile 驱动。
+
+```text
+workload: agent_tool
+mode: session
+concurrency: 20
+limit: 60
+trace: agent_tool_tau_20x3.jsonl
+policy: 64 block / 16 seqs / 8192 batch / 0.85 mem / prefix on
+```
+
+结果：
+
+| 指标 | 值 |
+|---|---|
+| TTFT p99 | 1983.6 ms |
+| E2E p99 | 3412.9 ms |
+| 吞吐 | 4.15 rps |
+| 显存峰值 | 68.16 GB |
+| 失败数 | 0 |
+| verdict | ok |
+
+> 这是当前 trace（20 会话×3 轮、含工具等待）的 harness 基线，不是历史 1.35 rps 那组配置的直接对比。  
+> 下一步可在 agent_tool 上跑 lesson 搜索 + TTL。
+
+证据：`reports/ai4ai_harness_v0.5_agent_tool_20261114.md`。
 
 ## 5. 自迭代证据：lesson 真的改了搜索空间
 
@@ -249,6 +278,7 @@ m80   5931.6 ms / 13.00 rps / 65.00 GB
 - 只用 `short_chat` 120 条子集、C=64；baseline、`c004`、`m78` 各做了 3 次，其余候选为单次。
 - 主实验 `--no-sanity`；另有 4 条 sanity smoke 和 8 条 `VLLM_BATCH_INVARIANT=1` strict token 比对（`c004` 通过）；尚未覆盖 120 条全量 trace，不能宣称“全量无损加速”。
 - 只用了 GPU1；GPU0 被另一个实验占用，未做双卡/PD/TP。
+- agent_tool 只跑了 baseline（session 模式）；TTL/前缀保留搜索尚未跑。
 - `m78` 与 baseline 的 E2E 差异在噪声内（-1.1%，CV 0.83%），显存差异是明确的；`c004` 的延迟差异远大于噪声。
 - 自迭代只跑 2 轮；surrogate/meta 的长期收益尚未验证。
 - 结果绑定 54153 / vLLM 0.30.0 / Qwen3-8B，不能直接外推到其他机器。
@@ -291,6 +321,6 @@ reports/ai4ai_harness_v0.5_loop2v2_20261114.json
 
 1. `c004` 与 `m78` 已各 repeat 3 次；下一步把 repeat 扩展到 agent_tool/offload。
 2. strict token 比对已通过 8 条 prompt；下一步扩到 120 条 trace 全量。
-3. 上 `agent_tool` + TTL，验证多轮前缀复用。
+3. `agent_tool` baseline 已跑；下一步加 TTL/前缀保留搜索，验证多轮前缀复用。
 4. GPU0 空出后跑 2 副本 / PD 对比。
 5. 把本轮 lessons 写回 memory，继续 3–5 轮自迭代。

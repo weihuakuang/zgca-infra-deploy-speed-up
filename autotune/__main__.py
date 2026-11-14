@@ -33,6 +33,21 @@ def _print_candidates(cands: List[Candidate], limit: int = 10) -> None:
 
 
 def _meta(args: argparse.Namespace, fake: bool = False) -> Dict[str, Any]:
+    name = getattr(args, "workload", config.DEFAULT_WORKLOAD)
+    try:
+        from autotune.workloads import load_workload
+
+        profile = load_workload(name)
+        workload = {
+            "name": profile.name,
+            "mode": profile.mode,
+            "concurrency": profile.concurrency,
+            "limit": profile.limit,
+            "trace": profile.trace,
+            "repeat": 1,
+        }
+    except Exception:  # noqa: BLE001 - 未知 workload 时退回默认元数据
+        workload = {**config.WORKLOAD, "name": name}
     return {
         "date": "2026-11-14",
         "seed": getattr(args, "seed", config.DEFAULT_SEED),
@@ -40,7 +55,7 @@ def _meta(args: argparse.Namespace, fake: bool = False) -> Dict[str, Any]:
         "fake": fake,
         "engine": config.ENGINE,
         "machine": config.MACHINE,
-        "workload": {**config.WORKLOAD, "name": getattr(args, "workload", config.DEFAULT_WORKLOAD)},
+        "workload": workload,
         "search_space": config.SEARCH_SPACE,
     }
 
@@ -124,8 +139,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         gpu=args.gpu,
         port=args.port,
         budget_min=args.budget_min,
-        trace=args.trace,
-        limit=args.limit,
+        trace=args.trace or None,
+        limit=args.limit or None,
+        concurrency=args.concurrency or None,
         fake=args.fake,
         model=args.model,
         vllm_bin=args.vllm_bin,
@@ -179,8 +195,9 @@ def cmd_mvp(args: argparse.Namespace) -> int:
         gpu=args.gpu,
         port=args.port,
         budget_min=args.budget_min,
-        trace=args.trace,
-        limit=args.limit,
+        trace=args.trace or None,
+        limit=args.limit or None,
+        concurrency=args.concurrency or None,
         fake=args.fake,
         model=args.model,
         vllm_bin=args.vllm_bin,
@@ -207,8 +224,9 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--workload", default=config.DEFAULT_WORKLOAD)
         sp.add_argument("--seed", type=int, default=config.DEFAULT_SEED)
         sp.add_argument("--top", type=int, default=config.DEFAULT_TOP_K)
-        sp.add_argument("--trace", default=str(config.DEFAULT_TRACE))
-        sp.add_argument("--limit", type=int, default=config.DEFAULT_TRACE_LIMIT)
+        sp.add_argument("--trace", default="", help="空 = 用 workload profile 的 trace")
+        sp.add_argument("--limit", type=int, default=0, help="0 = 用 workload profile 的 limit")
+        sp.add_argument("--concurrency", type=int, default=0, help="0 = 用 workload profile 的并发")
         sp.add_argument("--budget-min", type=int, default=config.DEFAULT_BUDGET_MIN)
         sp.add_argument("--gpu", type=int, default=config.DEFAULT_GPU)
         sp.add_argument("--port", type=int, default=config.DEFAULT_PORT)

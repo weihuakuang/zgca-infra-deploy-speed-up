@@ -291,7 +291,8 @@ class Evaluator:
         port: int = 8010,
         budget_min: int = 90,
         trace: Optional[str] = None,
-        limit: int = 120,
+        limit: Optional[int] = None,
+        mode: str = "",
         fake: bool = False,
         model: str = "",
         vllm_bin: str = "",
@@ -301,7 +302,7 @@ class Evaluator:
         runs_dir: Optional[str] = None,
         lock_path: Optional[str] = None,
         repo_root: Optional[str] = None,
-        concurrency: int = DEFAULT_CONCURRENCY,
+        concurrency: Optional[int] = None,
         repeat: int = DEFAULT_REPEAT,
         warmup: int = DEFAULT_WARMUP,
         engine: Optional[str] = None,
@@ -319,8 +320,21 @@ class Evaluator:
         self.gpu = int(gpu)
         self.port = int(port)
         self.budget_min = int(budget_min)
-        self.trace = str(trace) if trace else str(config.DEFAULT_TRACE)
-        self.limit = int(limit)
+        # workload profile 提供 trace/mode/concurrency/limit；显式参数优先。
+        try:
+            from autotune.workloads import load_workload
+            profile = load_workload(workload)
+        except Exception:  # noqa: BLE001 - 未知 workload 时退回 short_chat 默认
+            profile = None
+        self.trace = str(trace) if trace else (
+            profile.trace if profile is not None else str(config.DEFAULT_TRACE)
+        )
+        self.limit = int(limit) if limit is not None and int(limit) > 0 else (
+            profile.limit if profile is not None else int(config.DEFAULT_TRACE_LIMIT)
+        )
+        self.mode = str(mode) if mode else (
+            profile.mode if profile is not None else "closed"
+        )
         self.fake = bool(fake)
         self.model = _resolve_model(model)
         self.vllm_bin = _resolve_vllm_bin(vllm_bin)
@@ -333,7 +347,9 @@ class Evaluator:
                          else self.repo_root / "autotune" / "runs")
         self.lock_path = (Path(lock_path) if lock_path
                           else self.runs_dir / f".gpu_{self.gpu}.lock")
-        self.concurrency = int(concurrency)
+        self.concurrency = int(concurrency) if concurrency is not None and int(concurrency) > 0 else (
+            profile.concurrency if profile is not None else DEFAULT_CONCURRENCY
+        )
         self.repeat = int(repeat)
         self.warmup = int(warmup)
         self.engine = engine or config.ENGINE
@@ -662,7 +678,7 @@ class Evaluator:
         return [
             sys.executable, "-m", "bench.scripts.run_baseline",
             "--trace", str(subset),
-            "--mode", "closed",
+            "--mode", self.mode,
             "--concurrency", str(self.concurrency),
             "--repeat", str(self.repeat),
             "--label", label,
@@ -805,7 +821,9 @@ def run_candidates(
     port: int = 8010,
     budget_min: int = 90,
     trace: Optional[str] = None,
-    limit: int = 120,
+    limit: Optional[int] = None,
+    mode: str = "",
+    concurrency: Optional[int] = None,
     fake: bool = False,
     **kwargs: Any,
 ) -> List[EvalResult]:
@@ -818,6 +836,8 @@ def run_candidates(
         budget_min=budget_min,
         trace=trace,
         limit=limit,
+        mode=mode,
+        concurrency=concurrency,
         fake=fake,
         **kwargs,
     )
