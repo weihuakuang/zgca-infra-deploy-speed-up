@@ -63,7 +63,7 @@ plan → analyze → space.update → propose → rank
 | `orchestrator.py` | 两卡队列（本轮未启用双卡） |
 | `lossless.py` / `workloads.py` | 无损门禁接口 + 3 个 workload profile |
 
-测试：`python3 -m unittest discover -s autotune/tests -t .` → **301 tests OK**。
+测试：`python3 -m unittest discover -s autotune/tests -t .` → **306 tests OK**。
 
 ---
 
@@ -181,6 +181,30 @@ policy: 64 block / 16 seqs / 8192 batch / 0.85 mem / prefix on
 
 证据：`reports/ai4ai_harness_v0.5_agent_tool_20261114.md`。
 
+## 4.9 agent_tool 自迭代搜索（prefix-retention / 高并发）
+
+在 agent_tool 上跑 2 轮 loop（`batch_id=agentttl`，4 候选/轮，session 模式）：
+
+| 候选 | 配置 (block/seqs/batch/mem/prefix) | 吞吐 | TTFT p99 | E2E p99 | 显存 |
+|---|---|---|---|---|---|
+| c000 baseline | 64/16/8192/0.85/on | 4.14 | 1983.7 | 3413.3 | 68.09 |
+| c002 | 64/8/4096/0.80/on | 3.76 | 3394.9 | 4886.1 | 64.36 |
+| c017 | 64/8/4096/0.80/on | 3.75 | 3381.7 | 4866.2 | 63.67 |
+| c021 | 128/16/8192/0.85/on | 4.14 | 2044.9 | 3481.7 | 67.65 |
+| **c005** | **64/24/8192/0.88/on** | **4.55** | **388.5** | **2104.7** | 69.65 |
+| c022 | 64/32/16384/0.88/on | 4.54 | 398.5 | 2112.9 | 69.73 |
+
+相对 baseline `c000`：
+
+- `c005`：吞吐 **+9.9%**，TTFT p99 **-80.4%**，E2E p99 **-38.3%**，显存 +2.3%；
+- `c022`：吞吐 +9.7%，TTFT p99 -79.9%，E2E p99 -38.1%，显存 +2.4%；
+- 低并发 `c002/c017`（seqs=8）明显更差；`c021`（block 128）只换来 0.4GB 显存，E2E 略差。
+
+> 本轮验证的是 **prefix-retention + 高并发** 的 retention proxy；真正的 TTL pinning（工具等待期把 KV 钉在 GPU）还没有实现，需要调度器级 hook。  
+> agent_tool loop 两轮 `lessons=[]`（历史只有 1 条 baseline，分组不足），但 proposer 仍通过 anchors/变异找到了 c005。
+
+证据：`reports/ai4ai_harness_v0.5_agent_tool_loop_20261114.md` / `.json`。
+
 ## 5. 自迭代证据：lesson 真的改了搜索空间
 
 把 baseline ×3、Round 2、首轮 MVP 低并发记录合并成 33 条历史，跑 2 轮真机 loop（batch `loop2v2`）。
@@ -278,7 +302,7 @@ m80   5931.6 ms / 13.00 rps / 65.00 GB
 - 只用 `short_chat` 120 条子集、C=64；baseline、`c004`、`m78` 各做了 3 次，其余候选为单次。
 - 主实验 `--no-sanity`；另有 4 条 sanity smoke 和 8 条 `VLLM_BATCH_INVARIANT=1` strict token 比对（`c004` 通过）；尚未覆盖 120 条全量 trace，不能宣称“全量无损加速”。
 - 只用了 GPU1；GPU0 被另一个实验占用，未做双卡/PD/TP。
-- agent_tool 只跑了 baseline（session 模式）；TTL/前缀保留搜索尚未跑。
+- agent_tool 已跑 baseline + 2 轮 prefix-retention/高并发搜索；真正 TTL pinning（工具等待期钉住 KV）尚未实现。
 - `m78` 与 baseline 的 E2E 差异在噪声内（-1.1%，CV 0.83%），显存差异是明确的；`c004` 的延迟差异远大于噪声。
 - 自迭代只跑 2 轮；surrogate/meta 的长期收益尚未验证。
 - 结果绑定 54153 / vLLM 0.30.0 / Qwen3-8B，不能直接外推到其他机器。
@@ -321,6 +345,6 @@ reports/ai4ai_harness_v0.5_loop2v2_20261114.json
 
 1. `c004` 与 `m78` 已各 repeat 3 次；下一步把 repeat 扩展到 agent_tool/offload。
 2. strict token 比对已通过 8 条 prompt；下一步扩到 120 条 trace 全量。
-3. `agent_tool` baseline 已跑；下一步加 TTL/前缀保留搜索，验证多轮前缀复用。
+3. `agent_tool` prefix-retention/高并发搜索已跑；下一步实现真正 TTL pinning hook，验证工具等待期 KV 保留。
 4. GPU0 空出后跑 2 副本 / PD 对比。
 5. 把本轮 lessons 写回 memory，继续 3–5 轮自迭代。
