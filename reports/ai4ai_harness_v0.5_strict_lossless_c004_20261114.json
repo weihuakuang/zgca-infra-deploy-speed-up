@@ -1,0 +1,142 @@
+{
+  "status": "pass",
+  "mode": "strict_batch_invariant",
+  "workload": "strict_prompts",
+  "max_tokens": 8,
+  "prompts": [
+    "Hello, who are you?",
+    "The capital of France is",
+    "def add(a, b):\n    return",
+    "Q: 1+1=? A:",
+    "Write a haiku about the sea.",
+    "Explain KV cache in one sentence.",
+    "Return JSON: {\"ok\": true}",
+    "2 + 2 ="
+  ],
+  "reference_policy": "configs/engine/strict_baseline.json",
+  "candidate_policy": "configs/engine/strict_c004.json",
+  "rows": [
+    {
+      "prompt": "Hello, who are you?",
+      "reference_text": "Hello! I am Qwen, a",
+      "candidate_text": "Hello! I am Qwen, a",
+      "text_equal": true,
+      "token_ids": {
+        "status": "pass",
+        "n": 8,
+        "mismatches": 0,
+        "diffs": [],
+        "first_diff": null,
+        "reference_len": 8,
+        "candidate_len": 8
+      }
+    },
+    {
+      "prompt": "The capital of France is",
+      "reference_text": "The capital of France is Paris.",
+      "candidate_text": "The capital of France is Paris.",
+      "text_equal": true,
+      "token_ids": {
+        "status": "pass",
+        "n": 8,
+        "mismatches": 0,
+        "diffs": [],
+        "first_diff": null,
+        "reference_len": 8,
+        "candidate_len": 8
+      }
+    },
+    {
+      "prompt": "def add(a, b):\n    return",
+      "reference_text": "It looks like your function `add(a",
+      "candidate_text": "It looks like your function `add(a",
+      "text_equal": true,
+      "token_ids": {
+        "status": "pass",
+        "n": 8,
+        "mismatches": 0,
+        "diffs": [],
+        "first_diff": null,
+        "reference_len": 8,
+        "candidate_len": 8
+      }
+    },
+    {
+      "prompt": "Q: 1+1=? A:",
+      "reference_text": "A: 2\n\nIf you",
+      "candidate_text": "A: 2\n\nIf you",
+      "text_equal": true,
+      "token_ids": {
+        "status": "pass",
+        "n": 8,
+        "mismatches": 0,
+        "diffs": [],
+        "first_diff": null,
+        "reference_len": 8,
+        "candidate_len": 8
+      }
+    },
+    {
+      "prompt": "Write a haiku about the sea.",
+      "reference_text": "Waves whisper secrets,  \nSalt-k",
+      "candidate_text": "Waves whisper secrets,  \nSalt-k",
+      "text_equal": true,
+      "token_ids": {
+        "status": "pass",
+        "n": 8,
+        "mismatches": 0,
+        "diffs": [],
+        "first_diff": null,
+        "reference_len": 8,
+        "candidate_len": 8
+      }
+    },
+    {
+      "prompt": "Explain KV cache in one sentence.",
+      "reference_text": "A KV cache stores key-value pairs to",
+      "candidate_text": "A KV cache stores key-value pairs to",
+      "text_equal": true,
+      "token_ids": {
+        "status": "pass",
+        "n": 8,
+        "mismatches": 0,
+        "diffs": [],
+        "first_diff": null,
+        "reference_len": 8,
+        "candidate_len": 8
+      }
+    },
+    {
+      "prompt": "Return JSON: {\"ok\": true}",
+      "reference_text": "```json\n{\n  \"ok\":",
+      "candidate_text": "```json\n{\n  \"ok\":",
+      "text_equal": true,
+      "token_ids": {
+        "status": "pass",
+        "n": 8,
+        "mismatches": 0,
+        "diffs": [],
+        "first_diff": null,
+        "reference_len": 8,
+        "candidate_len": 8
+      }
+    },
+    {
+      "prompt": "2 + 2 =",
+      "reference_text": "2 + 2 = 4",
+      "candidate_text": "2 + 2 = 4",
+      "text_equal": true,
+      "token_ids": {
+        "status": "pass",
+        "n": 8,
+        "mismatches": 0,
+        "diffs": [],
+        "first_diff": null,
+        "reference_len": 8,
+        "candidate_len": 8
+      }
+    }
+  ],
+  "elapsed_s": 201.6,
+  "note": "VLLM_BATCH_INVARIANT=1, single-request sequential collection; token ids compare exactly, text must match too."
+}

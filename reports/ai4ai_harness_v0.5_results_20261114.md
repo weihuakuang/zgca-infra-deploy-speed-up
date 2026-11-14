@@ -63,7 +63,7 @@ plan → analyze → space.update → propose → rank
 | `orchestrator.py` | 两卡队列（本轮未启用双卡） |
 | `lossless.py` / `workloads.py` | 无损门禁接口 + 3 个 workload profile |
 
-测试：`python3 -m unittest discover -s autotune/tests -t .` → **294 tests OK**。
+测试：`python3 -m unittest discover -s autotune/tests -t .` → **298 tests OK**。
 
 ---
 
@@ -125,6 +125,32 @@ plan → analyze → space.update → propose → rank
 
 > 这是 **4 条 sanity**，不是 strict 无损门禁；但它至少证明本轮加速不是“输出明显变了”。  
 > 严格门禁仍需 `VLLM_BATCH_INVARIANT=1` 参考 + 全量 token 对照。
+
+## 4.7 Strict lossless（VLLM_BATCH_INVARIANT=1）
+
+用独立 runner 起两次服务：
+
+1. reference：baseline policy + `VLLM_BATCH_INVARIANT=1`；
+2. candidate：c004 policy + `VLLM_BATCH_INVARIANT=1`；
+3. 8 条固定 prompt，单请求顺序采集，`return_token_ids=true`；
+4. 逐 token 比对，同时要求 text 完全一致。
+
+结果：
+
+```text
+status: pass
+mode:   strict_batch_invariant
+rows:   8
+tokens: 每条 8 / 8
+mismatch: 0
+text_equal: true（8/8）
+elapsed: 201.6 s
+```
+
+证据：`reports/ai4ai_harness_v0.5_strict_lossless_c004_20261114.json`。
+
+> 这是 batch-invariant 参考下的 token 级严格比对，但只覆盖 8 条固定 prompt；  
+> 还不是 120 条 trace 全量 token 门禁。
 
 ## 5. 自迭代证据：lesson 真的改了搜索空间
 
@@ -221,7 +247,7 @@ m80   5931.6 ms / 13.00 rps / 65.00 GB
 ## 8. 限制（必须写清）
 
 - 只用 `short_chat` 120 条子集、C=64；baseline、`c004`、`m78` 各做了 3 次，其余候选为单次。
-- 主实验 `--no-sanity`；另做了 4 条 sanity smoke（`c004` 通过），但仍**不是 strict 无损门禁**，不能宣称“无损加速”。
+- 主实验 `--no-sanity`；另有 4 条 sanity smoke 和 8 条 `VLLM_BATCH_INVARIANT=1` strict token 比对（`c004` 通过）；尚未覆盖 120 条全量 trace，不能宣称“全量无损加速”。
 - 只用了 GPU1；GPU0 被另一个实验占用，未做双卡/PD/TP。
 - `m78` 与 baseline 的 E2E 差异在噪声内（-1.1%，CV 0.83%），显存差异是明确的；`c004` 的延迟差异远大于噪声。
 - 自迭代只跑 2 轮；surrogate/meta 的长期收益尚未验证。
@@ -264,7 +290,7 @@ reports/ai4ai_harness_v0.5_loop2v2_20261114.json
 ## 10. 下一步
 
 1. `c004` 与 `m78` 已各 repeat 3 次；下一步把 repeat 扩展到 agent_tool/offload。
-2. 补严格无损参考（`VLLM_BATCH_INVARIANT=1`），把“sanity 通过”升级为严格无损。
+2. strict token 比对已通过 8 条 prompt；下一步扩到 120 条 trace 全量。
 3. 上 `agent_tool` + TTL，验证多轮前缀复用。
 4. GPU0 空出后跑 2 副本 / PD 对比。
 5. 把本轮 lessons 写回 memory，继续 3–5 轮自迭代。
