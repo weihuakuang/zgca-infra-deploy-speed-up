@@ -133,7 +133,8 @@ class UpdateLowThroughputTest(unittest.TestCase):
         self.assertEqual(space.anchors()[0].canonical(), baseline().canonical())
 
         # 只改权重，不产生非法取值
-        self.assertEqual(sorted(space.fields["max_num_seqs"]["values"]), [32, 48, 64, 96, 128])
+        self.assertEqual(sorted(space.fields["max_num_seqs"]["values"]),
+                         [8, 16, 24, 32, 48, 64, 96, 128])
 
     def test_mutations_after_update_stay_high_concurrency(self) -> None:
         space = Space.from_yaml(YAML_PATH)

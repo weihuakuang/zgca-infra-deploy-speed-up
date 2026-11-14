@@ -25,7 +25,9 @@ from autotune.contracts import Policy, SpaceSnapshot
 # 搜索空间常量（与 autotune/config.py 的 SEARCH_SPACE 保持一致）
 # ---------------------------------------------------------------------------
 BLOCK_SIZES: Tuple[int, ...] = (16, 32, 64, 128)
-MAX_NUM_SEQS: Tuple[int, ...] = (32, 48, 64, 96, 128)
+MAX_NUM_SEQS: Tuple[int, ...] = (8, 16, 24, 32, 48, 64, 96, 128)
+# 32K 上下文下，agent_tool 的高并发是 32（不是 128）。
+AGENT_TOOL_SEQS: Tuple[int, ...] = (8, 16, 24, 32)
 MAX_NUM_BATCHED_TOKENS: Tuple[int, ...] = (4096, 8192, 16384)
 GPU_MEMORY_UTILIZATION_CHOICES: Tuple[float, ...] = (0.78, 0.80, 0.82, 0.85, 0.88, 0.90)
 KV_OFFLOADING_SIZE_GIB: Tuple[float, ...] = (0.0, 8.0, 16.0)
@@ -127,6 +129,18 @@ def _expected_max_model_len(workload: str) -> Optional[int]:
     return None
 
 
+def _workload_max_model_len(workload: str) -> int:
+    """从 workload profile 取 max_model_len（agent_tool=32768）。"""
+    if workload == "short_chat":
+        return SHORT_CHAT_MAX_MODEL_LEN
+    try:
+        from autotune.workloads import load_workload
+
+        return int(load_workload(workload).max_model_len)
+    except Exception:  # noqa: BLE001 - 未注册负载回退 8K
+        return SHORT_CHAT_MAX_MODEL_LEN
+
+
 def _validate_with_workload(policy: Policy, workload: str) -> Tuple[bool, str]:
     """按给定 workload 校验策略；返回 (ok, reason)，绝不抛异常。"""
     if not isinstance(policy, Policy):
@@ -135,8 +149,9 @@ def _validate_with_workload(policy: Policy, workload: str) -> Tuple[bool, str]:
     if not _is_int(policy.block_size) or policy.block_size not in BLOCK_SIZES:
         return False, f"block_size 非法: {policy.block_size!r}，可选 {list(BLOCK_SIZES)}"
 
-    if not _is_int(policy.max_num_seqs) or policy.max_num_seqs not in MAX_NUM_SEQS:
-        return False, f"max_num_seqs 非法: {policy.max_num_seqs!r}，可选 {list(MAX_NUM_SEQS)}"
+    allowed_seqs = AGENT_TOOL_SEQS if workload == "agent_tool" else MAX_NUM_SEQS
+    if not _is_int(policy.max_num_seqs) or policy.max_num_seqs not in allowed_seqs:
+        return False, f"max_num_seqs 非法: {policy.max_num_seqs!r}，可选 {list(allowed_seqs)}"
 
     if (
         not _is_int(policy.max_num_batched_tokens)
@@ -553,6 +568,7 @@ def _mutate_weighted(
     rng: random.Random,
     specs: Dict[str, Tuple[List[Any], List[float]]],
     frozen: Dict[str, Any],
+    workload: str = "short_chat",
 ) -> Policy:
     """按权重采样；frozen 字段保持入参值，修复约束时也不越界。"""
     from dataclasses import replace
@@ -580,7 +596,7 @@ def _mutate_weighted(
             continue
         if any(getattr(candidate, name, None) != value for name, value in frozen.items()):
             continue
-        ok, _reason = validate(candidate)
+        ok, _reason = _validate_with_workload(candidate, workload)
         if ok:
             return candidate
     return replace(policy)
@@ -754,6 +770,11 @@ class Space:
             raise ValueError(f"workload 必须是非空字符串: {workload!r}")
         self.workload = workload
         self.fields = _normalize_fields(fields)
+        if workload == "agent_tool" and fields is None:
+            # 32K 上下文：限制在 8/16/24/32，避免 64+ 直接压爆 KV 池。
+            spec = self.fields["max_num_seqs"]
+            spec["values"] = list(AGENT_TOOL_SEQS)
+            spec["weights"] = [1.0, 1.0, 1.0, 0.5]
         self.constraints = _merge_constraints(_default_constraints(workload), constraints)
         self.forced = _normalize_forced(forced)
         self.version = str(version or DEFAULT_VERSION)
@@ -782,9 +803,9 @@ class Space:
         """
         specs = self._weighted_specs()
         if specs is None:
-            return mutate(policy, rng)
+            return mutate(policy, rng, self.workload)
         frozen = {name: getattr(policy, name, None) for name in self.frozen_fields()}
-        return _mutate_weighted(policy, rng, specs, frozen)
+        return _mutate_weighted(policy, rng, specs, frozen, self.workload)
 
     def canonical(self, policy: Policy) -> str:
         """稳定去重字符串（委托 Policy.canonical）。"""
@@ -1036,7 +1057,26 @@ def anchors(workload: str = "short_chat") -> List[Policy]:
     - high_conc：16 / 96 / 8192 / 0.88 / prefix on / offload 0
     - mem_saver：32 / 48 / 4096 / 0.80 / prefix on / offload 0
     """
-    max_model_len = _expected_max_model_len(workload) or SHORT_CHAT_MAX_MODEL_LEN
+    max_model_len = _workload_max_model_len(workload)
+    if workload == "agent_tool":
+        # 32K 上下文下 KV/token 很大：seqs 必须低，否则 80G 放不下。
+        return [
+            Policy(
+                block_size=64, max_num_seqs=16, max_num_batched_tokens=8192,
+                gpu_memory_utilization=0.85, enable_prefix_caching=True,
+                kv_offloading_size_gib=0.0, max_model_len=max_model_len,
+            ),
+            Policy(
+                block_size=16, max_num_seqs=24, max_num_batched_tokens=8192,
+                gpu_memory_utilization=0.88, enable_prefix_caching=True,
+                kv_offloading_size_gib=0.0, max_model_len=max_model_len,
+            ),
+            Policy(
+                block_size=64, max_num_seqs=8, max_num_batched_tokens=4096,
+                gpu_memory_utilization=0.80, enable_prefix_caching=True,
+                kv_offloading_size_gib=0.0, max_model_len=max_model_len,
+            ),
+        ]
     return [
         Policy(
             block_size=16,
@@ -1108,7 +1148,7 @@ def kv_budget(
     }
 
 
-def mutate(policy: Policy, rng: random.Random) -> Policy:
+def mutate(policy: Policy, rng: random.Random, workload: str = "short_chat") -> Policy:
     """随机变异 1–2 个搜索字段。
 
     变异后先做约束修复（batched_tokens ≥ max_num_seqs），再调用
@@ -1131,7 +1171,7 @@ def mutate(policy: Policy, rng: random.Random) -> Policy:
         candidate, impossible = _repair(candidate)
         if impossible:
             continue
-        ok, _reason = validate(candidate)
+        ok, _reason = _validate_with_workload(candidate, workload)
         if ok:
             return candidate
 

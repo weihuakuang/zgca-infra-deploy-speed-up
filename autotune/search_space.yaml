@@ -19,8 +19,8 @@ fields:
   max_num_seqs:
     enabled: true
     weight: 1.0
-    values: [32, 48, 64, 96, 128]
-    weights: [1.0, 1.0, 1.0, 1.0, 1.0]
+    values: [8, 16, 24, 32, 48, 64, 96, 128]
+    weights: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
     freeze_reason: ""
   max_num_batched_tokens:
     enabled: true

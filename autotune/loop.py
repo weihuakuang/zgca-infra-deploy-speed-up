@@ -230,7 +230,22 @@ class HarnessLoop:
         self.batch_id = str(batch_id or datetime.now().strftime("%Y%m%d_%H%M%S"))
         self._clock = clock or time.monotonic
         self.machine = dict(machine or config.MACHINE)
-        self.workload_meta = dict(workload_meta or config.WORKLOAD)
+        if workload_meta is not None:
+            self.workload_meta = dict(workload_meta)
+        else:
+            try:
+                from autotune.workloads import load_workload
+
+                profile = load_workload(self.workload)
+                self.workload_meta = {
+                    "name": profile.name,
+                    "mode": profile.mode,
+                    "concurrency": profile.concurrency,
+                    "limit": profile.limit,
+                    "trace": profile.trace,
+                }
+            except Exception:  # noqa: BLE001 - 未注册负载回退默认
+                self.workload_meta = dict(config.WORKLOAD)
         self.workload_meta["name"] = self.workload
 
         # 注入依赖（懒解析）

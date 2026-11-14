@@ -709,6 +709,12 @@ class Proposer:
 
         anchors = self._anchors()
         baseline = anchors[0]
+        seq_values: Optional[List[int]] = None
+        if self.space is not None:
+            try:
+                seq_values = list(self.space.field_spec("max_num_seqs")["values"])
+            except Exception:  # noqa: BLE001 - 旧 Space 无 field_spec
+                seq_values = None
 
         frozen_fields = tuple(sorted(frozen))
 
@@ -780,9 +786,9 @@ class Proposer:
             base = bases[attempts % len(bases)]
             attempts += 1
             try:
-                policy = self.space.mutate(base, rng) if self.space is not None else _random_policy(rng)
+                policy = self.space.mutate(base, rng) if self.space is not None else _random_policy(rng, baseline.max_model_len, seq_values=seq_values)
             except Exception:  # noqa: BLE001 - Space 实现异常时退回随机采样
-                policy = _random_policy(rng)
+                policy = _random_policy(rng, baseline.max_model_len, seq_values=seq_values)
             if not isinstance(policy, Policy):
                 continue
             policy = place(policy)
@@ -796,9 +802,9 @@ class Proposer:
                 # 与已有候选撞车时，从 baseline 再变异一次补位
                 for _ in range(20):
                     try:
-                        fallback = self.space.mutate(baseline, rng) if self.space is not None else _random_policy(rng)
+                        fallback = self.space.mutate(baseline, rng) if self.space is not None else _random_policy(rng, baseline.max_model_len, seq_values=seq_values)
                     except Exception:  # noqa: BLE001
-                        fallback = _random_policy(rng)
+                        fallback = _random_policy(rng, baseline.max_model_len, seq_values=seq_values)
                     fallback = place(fallback)
                     if push(fallback, SOURCE_DIVERSE, f"diverse fallback: {_policy_label(fallback)}"):
                         break
@@ -807,7 +813,7 @@ class Proposer:
         attempts = 0
         while len(built) < target and attempts < MAX_FILL_ATTEMPTS:
             attempts += 1
-            policy = place(_random_policy(rng))
+            policy = place(_random_policy(rng, baseline.max_model_len, seq_values=seq_values))
             push(policy, SOURCE_RANDOM, f"random fill: {_policy_label(policy)}")
 
         # 固定 id：c000..c023（或按实际数量补零）
@@ -853,8 +859,13 @@ def _diverse_policies(baseline: Policy) -> List[Tuple[Policy, str]]:
     """三条互相正交的 diverse 候选（覆盖 4 个核心维度）。"""
     block_candidates = [value for value in (128, 64, 32) if value != baseline.block_size]
     block_high = block_candidates[0] if block_candidates else baseline.block_size
-    seq_high = 128 if baseline.max_num_seqs != 128 else 96
-    seq_low = 48 if baseline.max_num_seqs != 48 else 32
+    if baseline.max_num_seqs <= 24:
+        # agent_tool / 32K 上下文：高并发端是 24–32，不是 128。
+        seq_high = 32
+        seq_low = 8
+    else:
+        seq_high = 128 if baseline.max_num_seqs != 128 else 96
+        seq_low = 48 if baseline.max_num_seqs != 48 else 32
 
     raw: List[Tuple[Policy, str]] = [
         (
@@ -903,9 +914,10 @@ def _diverse_policies(baseline: Policy) -> List[Tuple[Policy, str]]:
     return raw
 
 
-def _random_policy(rng: random.Random) -> Policy:
+def _random_policy(rng: random.Random, max_model_len: int = 8192,
+                   seq_values: Optional[Sequence[int]] = None) -> Policy:
     block = rng.choice(BLOCK_SIZES)
-    seqs = rng.choice(SEQ_COUNTS)
+    seqs = rng.choice(list(seq_values) if seq_values else SEQ_COUNTS)
     batch = max(rng.choice(BATCH_TOKENS), seqs)
     return Policy(
         block_size=block,
@@ -914,6 +926,7 @@ def _random_policy(rng: random.Random) -> Policy:
         gpu_memory_utilization=rng.choice(GPU_MEMS),
         enable_prefix_caching=rng.choice([True, False]),
         kv_offloading_size_gib=rng.choice(OFFLOADS),
+        max_model_len=int(max_model_len),
     )
 
 

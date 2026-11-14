@@ -48,7 +48,7 @@ WORKLOAD: Dict[str, Any] = {
 # 生成候选时允许的离散取值（Agent A 以此为准）
 SEARCH_SPACE = {
     "block_size": [16, 32, 64, 128],
-    "max_num_seqs": [32, 48, 64, 96, 128],
+    "max_num_seqs": [8, 16, 24, 32, 48, 64, 96, 128],
     "max_num_batched_tokens": [4096, 8192, 16384],
     "gpu_memory_utilization": [0.78, 0.80, 0.82, 0.85, 0.88, 0.90],
     "enable_prefix_caching": [True, False],
