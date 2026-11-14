@@ -250,20 +250,21 @@ python3 -m autotune.loop \
 results/autotune_baseline_repeat_20261114_131724/
 results/autotune_round2_20261114_132304/
 results/autotune_loop_real2v2_20261114_134508/
-results/autotune_repeat_20261114_135948/   # c004 ×3 / m78 ×3 / base ×1
-results/sanity_smoke_20261114_140801/      # baseline 写参考，c004 sanity 通过
   report.json
   mvp.db
   console.log
-autotune/runs/mvp_loop2v2_r00*/    # config / argv / log / summary
+results/autotune_repeat_20261114_135948/   # c004 ×3 / m78 ×3 / base ×1
+results/sanity_smoke_20261114_140801/      # baseline 写参考，c004 sanity 通过
+autotune/runs/mvp_loop2v2_r00*/            # config / argv / log / summary
+reports/ai4ai_harness_v0.5_loop2v2_20261114.json
 ```
 
 ---
 
 ## 10. 下一步
 
-1. 对 `c004` 与 `m78` 各做 3 次 repeat，确认 CV。
-2. 补严格无损参考（`VLLM_BATCH_INVARIANT=1`），把“加速”升级为“无损加速”。
+1. `c004` 与 `m78` 已各 repeat 3 次；下一步把 repeat 扩展到 agent_tool/offload。
+2. 补严格无损参考（`VLLM_BATCH_INVARIANT=1`），把“sanity 通过”升级为严格无损。
 3. 上 `agent_tool` + TTL，验证多轮前缀复用。
 4. GPU0 空出后跑 2 副本 / PD 对比。
 5. 把本轮 lessons 写回 memory，继续 3–5 轮自迭代。
