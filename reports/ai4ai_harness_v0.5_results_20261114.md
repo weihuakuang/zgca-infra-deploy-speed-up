@@ -66,7 +66,7 @@ plan → analyze → space.update → propose → rank
 | `orchestrator.py` | 两卡队列（本轮未启用双卡） |
 | `lossless.py` / `workloads.py` | 无损门禁接口 + 3 个 workload profile |
 
-测试：`python3 -m unittest discover -s autotune/tests -t .` → **306 tests OK**。
+测试：`python3 -m unittest discover -s autotune/tests -t .` → **307 tests OK**。
 
 ---
 
@@ -207,6 +207,25 @@ policy: 64 block / 16 seqs / 8192 batch / 0.85 mem / prefix on
 > agent_tool loop 两轮 `lessons=[]`（历史只有 1 条 baseline，分组不足），但 proposer 仍通过 anchors/变异找到了 c005。
 
 证据：`reports/ai4ai_harness_v0.5_agent_tool_loop_20261114.md` / `.json`。
+
+## 4.10 agent_tool offload retention（8/16 GiB）
+
+在 c005（24 seqs / 8192 batch / 0.88 mem / prefix on）上测试 CPU offload：
+
+| 候选 | 吞吐 | TTFT p99 | E2E p99 | 显存 |
+|---|---|---|---|---|
+| base (c005) | 4.55 | 384.0 | 2098.9 | 70.46 |
+| offload 8 GiB | 4.54 | 406.0 | 2124.5 | 69.66 |
+| offload 16 GiB | 4.54 | 390.9 | 2110.0 | 69.68 |
+| offload 8 + prefix off | 4.27 | 823.7 | 2622.4 | 70.96 |
+
+结论：
+
+- offload 8/16 只降 **~0.8 GB** GPU 显存，TTFT/E2E 略升（~1%），不构成强 Pareto 点；
+- **prefix off 灾难性变差**：TTFT +114%、E2E +25%、吞吐 -6% → agent_tool 的收益主要来自 prefix caching；
+- 真正的 TTL pinning（工具等待期钉住 KV）仍需要调度器级 hook；本轮只验证了 offload/prefix retention proxy。
+
+证据：`reports/ai4ai_harness_v0.5_agent_tool_offload_20261114.md/.json`。
 
 ## 5. 自迭代证据：lesson 真的改了搜索空间
 
