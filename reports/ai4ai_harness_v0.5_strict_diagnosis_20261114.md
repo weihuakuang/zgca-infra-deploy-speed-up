@@ -17,6 +17,7 @@ reports/ai4ai_harness_v0.5_strict_diag_seqs128_20261114.json         # 5 行回�
 reports/ai4ai_harness_v0.5_strict_diag_batch_20261114.json           # 5 行回归集，batch=16384 / seqs64
 reports/ai4ai_harness_v0.5_strict_diag_b12288_20261114.json          # 5 行回归集，batch=12288 / seqs128
 reports/ai4ai_harness_v0.5_strict_diag_b9216_20261114.json           # 5 行回归集，batch=9216 / seqs128
+reports/ai4ai_harness_v0.5_strict_c004_m85_20261114.json            # 120 全量，c004 @ mem=0.85（同样 115/120）
 reports/ai4ai_harness_v0.5_strict_safe_20261114.md                   # 性能批次（非 strict 门禁）
 reports/ai4ai_harness_v0.5_strict_lossless_safe120_20261114.json      # seqs128+b8192 全量 120 strict PASS
 reports/ai4ai_harness_v0.5_results_20261114.md
@@ -123,14 +124,16 @@ reports/ai4ai_harness_v0.5_results_20261114.md
 
 ### 3.3 batch 边界扫描
 
-| batch | seqs | block | rows | status |
-|---|---|---|---|---|
-| 8192 | 128 | 16 | 5 / 120 | **PASS**（5/5，120/120） |
-| 9216 | 128 | 16 | 5 | **FAIL**（5 行全失败，17 token） |
-| 12288 | 128 | 16 | 5 | **FAIL**（5 行全失败，17 token） |
-| 16384 | 128 | 16/64 | 5/120 | **FAIL**（5 行 / 115/120） |
+| batch | seqs | block | rows | status | 失败行（原 120 行编号） | 差异 token |
+|---|---|---|---|---|---|---|
+| 8192 | 128 | 16 | 5 / 120 | **PASS**（5/5，120/120） | — | 0 |
+| 9216 | 128 | 16 | 5 | **FAIL** | 6, 33, 54（3/5） | 8 |
+| 12288 | 128 | 16 | 5 | **FAIL** | 33, 54（2/5） | 2 |
+| 16384 | 128 | 16/64 | 5/120 | **FAIL** | 6, 27, 33, 54, 99（5/5，115/120） | 17 |
 
-结论：**严格性阈值在 8192 与 9216 之间**；9216 已复现同样的 5 行失败，不需要再扫 10240/14336。
+结论：**`max_num_batched_tokens > 8192` 就不再 token 完全一致**，但失败集合与差异数是 **batch 大小特异**的：
+9216 失败 3 行、12288 只失败 2 行、16384 失败 5 行 —— 不是“越大越差”的单调关系，而是每个 batch 形状对应一组不同的数值路径。
+因此报告应写“>8192 非全量 strict”，不能写“9216/12288 复现了同样的 5 行失败”。
 
 ### 3.3 推论
 
@@ -253,9 +256,20 @@ B) 高收益：batch=16384，E2E -17%，但 strict 为 115/120 行、943/960 tok
 
 三者是不同 run/批次，本身不算错，但 TL;DR 用 -17.3%、随后的重复验证用 -17.0%，容易被读成同一数字。建议一张表只保留一个 c004 值（推荐 ×3 均值 4974.5 / -17.0%）。
 
-**(d) strict 测试配置 ≠ 生产性能配置（mem 维度）**
+**(d) strict 测试配置 ≠ 生产性能配置（mem 维度）：已补齐，结论不变**
 
-c004 的 strict 120 验证跑在 `mem=0.70`（由 policy 文件名 `strict_c004_070.json` 推定），而性能数据是 `mem=0.85`。`gpu_memory_utilization` 只影响 KV 容量与可调度批，理论上不改数学路径；但由于**失败已确认与 batch 强相关**，同批次内批组成确实会变（可用 KV block 数不同 → 实际 batch 形状不同）。建议在 0.85 下补一次 120 全量 strict，消除"用 0.70 的失败去否定 0.85 的配置"这一质疑。
+c004 的 strict 120 验证原跑在 `mem=0.70`，而性能数据是 `mem=0.85`。为消除“用 0.70 的失败否定 0.85 配置”的质疑，
+已在 **`mem=0.85`** 下补跑 120 条全量 strict（reference 也用 0.85）：
+
+```text
+status: fail
+rows: 120
+fail rows: 6, 27, 33, 54, 99（0-based）
+mismatch tokens: 17
+```
+
+与 mem=0.70 的结果**逐行逐 token 完全相同** ⇒ `gpu_memory_utilization` 不改变失败签名，
+c004 在 0.85 下同样只有 **115/120**。证据：`reports/ai4ai_harness_v0.5_strict_c004_m85_20261114.json`。
 
 **(e) 完整 120 条 strict-safe s128 结果：已补齐**
 
@@ -280,5 +294,6 @@ strict 120: 115/120 行, 17/960 token 不一致; 失败行 6,27,33,54,99
 strict-safe: b8192 s128 全量 120 → PASS 120/120, 0 mismatch
            b16384 c004 E2E 4974.5 → -17.0%（但 strict 115/120）
 取舍:      收益与失败同源于 batch，不能同时宣称"大收益 + 全量 strict"
-待补:      batch=12288/14336 边界扫描；mem=0.85 下的 strict 复核
+已补:      batch 9216/12288 扫描（失败集合随 batch 变：3/5、2/5）；mem=0.85 全量 120（同样 115/120）
+待补:      14336 / 10240 细扫（优先级低，任何 >8192 都已非全量 strict）
 ```

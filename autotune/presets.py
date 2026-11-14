@@ -123,12 +123,17 @@ SHORT_CHAT_HIGH_GAIN_C004 = Preset(
         "strict_rows": "115/120",
         "strict_token_mismatch": "17/960",
         "strict_fail_rows": [6, 27, 33, 54, 99],
+        "strict_mem085_same": True,
     },
     sources=(
         "reports/ai4ai_harness_v0.5_strict_lossless_120c_20261114.json",
+        "reports/ai4ai_harness_v0.5_strict_c004_m85_20261114.json",
         "reports/ai4ai_harness_v0.5_strict_diagnosis_20261114.md",
     ),
-    note="只能标注“非全量 strict”：-17% E2E 与 5/120 strict 失败同源于 batch=16384。",
+    note=(
+        "只能标注“非全量 strict”：-17% E2E 与 5/120 strict 失败同源于 batch=16384；"
+        "mem=0.85 下复跑 120 条仍是 115/120、17 token。"
+    ),
 )
 
 # agent_tool：高并发 + 前缀复用（E2E -38%，3 次重复）
