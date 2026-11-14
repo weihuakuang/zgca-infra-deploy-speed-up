@@ -333,6 +333,118 @@ python3 -m unittest autotune.tests.test_evaluate -v
 
 ---
 
+## 5.5 v0.5 自迭代契约（Lead 冻结）
+
+新增数据结构（`autotune/contracts.py`）：
+`Lesson / SpaceSnapshot / Plan / RoundRecord / LoopReport / LosslessResult / WorkloadProfile / Job / JobResult`。
+
+离线 fake（`autotune/tests/fakes.py`）：
+`FakeEvaluator(mode=...)`、`make_candidate`、`synthetic_record`、`synthetic_records`。
+模式：`seqs_high_best / block_no_effect / offload_bad / flat`。
+
+### A. `analyze.py` + `memory.py` 扩展
+
+```python
+extract_lessons(records: list[RunRecord], baseline: RunRecord | None,
+                round_id: str) -> list[Lesson]
+init_round_tables(db_path) -> None
+insert_round(db_path, record: RoundRecord) -> None
+insert_snapshot(db_path, snapshot: SpaceSnapshot) -> None
+list_rounds(db_path, prefix="") -> list[RoundRecord]
+list_snapshots(db_path) -> list[SpaceSnapshot]
+```
+
+要求：
+- 只从 runs 生成 lesson，不访问 GPU；
+- 至少覆盖 `low_throughput_family / no_effect_dimension / oom_condition / winner_family / predictor_bias`；
+- lesson 必须带 `evidence` run_id 列表；
+- 重复写入幂等。
+
+### B. `space.py` + `propose.py` 扩展
+
+```python
+Space.update(lessons: list[Lesson]) -> SpaceSnapshot
+Space.load_snapshot(snapshot: SpaceSnapshot) -> "Space"
+Proposer.build(space, memory, lessons, n, seed) -> list[Candidate]
+Proposer.rank(candidates, surrogate, top_k) -> list[Candidate]
+```
+
+要求：
+- `update` 只改权重/开关，不加违反约束的取值；
+- baseline 永远保留；
+- `low_throughput_family` → 强制至少 2 个高并发候选；
+- `no_effect_dimension` → 该维度权重 0/冻结；
+- 同 `(n, seed)` 可复现；
+- `rank` 接受 `surrogate`（有 `predict(candidates)` 即可），没有则回退现有 kNN。
+
+### C. `surrogate.py` + `meta.py`
+
+```python
+class Surrogate:
+    def fit(self, records: list[RunRecord]) -> None: ...
+    def predict(self, candidates: list[Candidate]) -> list[dict]: ...
+    def save(self, path) -> None: ...
+    @classmethod
+    def load(cls, path) -> "Surrogate": ...
+
+class Meta:
+    def choose(self, state: dict) -> Plan: ...
+```
+
+要求：
+- Surrogate 先用 kNN/加权回归即可，接口保持可替换 GBDT/GP；
+- `predict` 返回 `e2e_p99 / ttft_p99 / vram_peak_gb / throughput_rps / uncertainty / score`；
+- Meta 用 UCB/bandit 在 `seqs/batch/block/mem/prefix/offload` 中选方向；
+- 不依赖 GPU/网络。
+
+### D. `loop.py` + `orchestrator.py`
+
+```python
+class HarnessLoop:
+    def __init__(self, db_path, space, workload, gpu, port, budget_min,
+                 patience=2, fake=False, no_sanity=True, ...): ...
+    def run(self, rounds=5) -> LoopReport: ...
+    def _should_stop(self, state) -> tuple[bool, str]: ...
+
+class Orchestrator:
+    def submit(self, job: Job) -> str: ...
+    def run(self) -> list[JobResult]: ...
+```
+
+要求：
+- loop 顺序：plan → analyze → update → propose → rank → evaluate → memory → surrogate → stop；
+- 每轮写 `RoundRecord` + `SpaceSnapshot`；
+- stop：max_rounds / patience / budget / consecutive failures；
+- `orchestrator` 按 GPU 串行、不同 GPU 并行；端口/DB 隔离；
+- 测试用 `FakeEvaluator`，不碰 GPU。
+
+### E. `lossless.py` + `workloads.py`
+
+```python
+class LosslessGate:
+    def check(self, candidate, reference) -> LosslessResult: ...
+
+def load_workload(name: str) -> WorkloadProfile: ...
+def list_workloads() -> list[str]: ...
+```
+
+要求：
+- workload 至少支持 `short_chat / agent_tool / long_context`；
+- lossless 先支持 `skipped/pass/fail/tolerance` 四态；
+- 参考输出/严格门禁留接口，不在本 MVP 真跑；
+- 不修改 bench/**。
+
+### 5.6 交付格式
+
+每个 Agent 返回：
+1. 改动文件
+2. 公开函数/类
+3. 关键假设
+4. TODO
+5. 测试命令与结果
+
+---
+
 ## 6. 交付格式（每个 Agent 返回）
 
 ```text

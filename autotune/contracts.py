@@ -174,6 +174,137 @@ class RunRecord:
 
 
 # ---------------------------------------------------------------------------
+# v0.5 自迭代契约
+# ---------------------------------------------------------------------------
+LESSON_KINDS = (
+    "low_throughput_family",
+    "no_effect_dimension",
+    "boot_fail_condition",
+    "oom_condition",
+    "winner_family",
+    "predictor_bias",
+    "budget_burn",
+    "lossless_risk",
+)
+
+LOSSLESS_PASS = "pass"
+LOSSLESS_FAIL = "fail"
+LOSSLESS_TOLERANCE = "tolerance"
+LOSSLESS_SKIPPED = "skipped"
+
+
+class _Serializable:
+    """dataclass 的通用 JSON 往返；只取本类声明的字段。"""
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]):
+        names = cls.__dataclass_fields__
+        return cls(**{k: v for k, v in d.items() if k in names})
+
+
+@dataclass
+class Lesson(_Serializable):
+    lesson_id: str
+    round_id: str
+    kind: str
+    condition: str
+    action: str
+    expected_effect: str
+    confidence: float = 0.5
+    evidence: List[str] = field(default_factory=list)
+    applied: bool = False
+    ts: str = ""
+
+
+@dataclass
+class SpaceSnapshot(_Serializable):
+    version: str
+    parent: str
+    space: Dict[str, Any]
+    change_reason: str = ""
+    created_at: str = ""
+
+
+@dataclass
+class Plan(_Serializable):
+    workload: str
+    direction: str
+    explore_ratio: float = 0.2
+    forced: List[Dict[str, Any]] = field(default_factory=list)
+    reason: str = ""
+
+
+@dataclass
+class RoundRecord(_Serializable):
+    round_id: str
+    workload: str
+    plan: Dict[str, Any]
+    space_version: str
+    candidates: List[str] = field(default_factory=list)
+    evaluated: List[str] = field(default_factory=list)
+    lessons: List[str] = field(default_factory=list)
+    stop_reason: Optional[str] = None
+    budget: Dict[str, Any] = field(default_factory=dict)
+    started_at: str = ""
+    finished_at: str = ""
+
+
+@dataclass
+class LoopReport(_Serializable):
+    rounds: List[RoundRecord] = field(default_factory=list)
+    best_run_id: Optional[str] = None
+    pareto: List[str] = field(default_factory=list)
+    stop_reason: str = ""
+    lessons: List[Lesson] = field(default_factory=list)
+
+
+@dataclass
+class LosslessResult(_Serializable):
+    status: str = LOSSLESS_SKIPPED
+    reference_id: str = ""
+    diffs: List[int] = field(default_factory=list)
+    detail: str = ""
+
+
+@dataclass
+class WorkloadProfile(_Serializable):
+    name: str
+    max_model_len: int
+    trace: str
+    mode: str = "closed"
+    concurrency: int = 64
+    limit: int = 120
+    metrics: List[str] = field(default_factory=list)
+
+
+@dataclass
+class Job(_Serializable):
+    job_id: str
+    gpu: int
+    port: int
+    workload: str
+    rounds: int = 3
+    budget_min: int = 90
+    db: str = ""
+    output_dir: str = ""
+    fake: bool = False
+    no_sanity: bool = True
+
+
+@dataclass
+class JobResult(_Serializable):
+    job_id: str
+    exit_code: int
+    report_path: str = ""
+    started_at: str = ""
+    finished_at: str = ""
+    error: str = ""
+
+
+# ---------------------------------------------------------------------------
 # Protocols（实现类名固定：Space / Memory / Proposer / Evaluator / Reporter）
 # ---------------------------------------------------------------------------
 @runtime_checkable
