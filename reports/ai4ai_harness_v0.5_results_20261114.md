@@ -68,7 +68,7 @@ plan → analyze → space.update → propose → rank
 | `orchestrator.py` | 两卡队列（本轮未启用双卡） |
 | `lossless.py` / `workloads.py` | 无损门禁接口 + 3 个 workload profile |
 
-测试：`python3 -m unittest discover -s autotune/tests -t .` → **307 tests OK**。
+测试：`python3 -m unittest discover -s autotune/tests -t .` → **311 tests OK**。
 
 ---
 
@@ -317,6 +317,25 @@ policy: 64 block / 16 seqs / 8192 batch / 0.85 mem / prefix on
 
 证据：`reports/ai4ai_harness_v0.5_agent_tool_offload_20261114.md/.json`。
 
+## 4.11 TTL pinning 原型：负结果
+
+实现了 `autotune.ttl_scheduler.TTLScheduler`（`--scheduler-cls`），在 agent_tool 上实测：
+
+| 配置 | 吞吐 | E2E p99 | 显存 |
+|---|---|---|---|
+| baseline（无 TTL） | **4.14 rps** | **3413.3 ms** | 68.09 |
+| TTL 8s / 512 blocks | 3.12 rps | 6358.7 ms | 68.09 |
+| TTL 3s / 128 blocks | 2.94 rps | 6332.6 ms | 68.16 |
+
+结论：
+
+- **naive TTL pinning 负收益**：吞吐 -25~29%，E2E +85%；
+- agent_tool 前缀命中已 99.3%，prefix caching 已经保留了刚结束会话的 blocks；TTL pin 反而减少可用块，导致排队；
+- TTL 方向先冻结，除非换成“回访间隔更大、首块 miss 更高”的负载；
+- 原型保留为 S2 资产，不默认启用。
+
+证据：`reports/ai4ai_harness_v0.5_ttl_experiment_20261114.md`。
+
 ## 5. 自迭代证据：lesson 真的改了搜索空间
 
 把 baseline ×3、Round 2、首轮 MVP 低并发记录合并成 33 条历史，跑 2 轮真机 loop（batch `loop2v2`）。
@@ -414,7 +433,7 @@ m80   5931.6 ms / 13.00 rps / 65.00 GB
 - 只用 `short_chat` 120 条子集、C=64；baseline、`c004`、`m78` 各做了 3 次，其余候选为单次。
 - 主实验 `--no-sanity`；4 条 sanity smoke 和 8 条 strict token 比对通过。c004（batch=16384）**120 条 strict 为 115/120**；strict-safe s128（batch=8192）**120/120 PASS**，但性能仅 -0.42%（噪声内）。不能宣称“大收益 + 全量无损”。
 - 只用了 GPU1；GPU0 被另一个实验占用，未做双卡/PD/TP。
-- agent_tool 已跑 baseline + 2 轮 prefix-retention/高并发搜索；真正 TTL pinning（工具等待期钉住 KV）尚未实现。
+- agent_tool 已跑 baseline + 2 轮 prefix-retention/高并发搜索；TTL scheduler 原型已实现并实测，但在当前负载上负收益（不默认启用）。
 - `m78` 与 baseline 的 E2E 差异在噪声内（-1.1%，CV 0.83%），显存差异是明确的；`c004` 的延迟差异远大于噪声。
 - 自迭代只跑 2 轮；surrogate/meta 的长期收益尚未验证。
 - 结果绑定 54153 / vLLM 0.30.0 / Qwen3-8B，不能直接外推到其他机器。
@@ -457,6 +476,6 @@ reports/ai4ai_harness_v0.5_loop2v2_20261114.json
 
 1. `c004` 与 `m78` 已各 repeat 3 次；下一步把 repeat 扩展到 agent_tool/offload。
 2. 已定位 strict 差异来自 `batch=16384`；strict-safe s128/b8192 已 120/120 PASS，但性能仅 -0.4%。下一步扫 batch=12288/14336 边界，找“严格无损 + 更大收益”的折中点。
-3. `agent_tool` prefix-retention/高并发搜索已跑；下一步实现真正 TTL pinning hook，验证工具等待期 KV 保留。
+3. TTL pinning 原型已跑但负收益；下一步转向“首块 miss 更高的负载”或直接冻结该方向。
 4. GPU0 空出后跑 2 副本 / PD 对比。
 5. 把本轮 lessons 写回 memory，继续 3–5 轮自迭代。
