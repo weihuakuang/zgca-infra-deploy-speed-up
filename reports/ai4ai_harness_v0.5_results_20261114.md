@@ -449,6 +449,42 @@ reports/ai4ai_harness_v0.5_s96m78_verify_20261114.json
 reports/ai4ai_harness_v0.5_subset121_20261114.json
 ```
 
+## 4.15 Harness 端到端：proposer 自己找到了 -38.7%
+
+用新 CLI 跑了一次完整的 `propose → run → report`（agent_tool，GPU1，7 个候选）：
+
+```bash
+python3 -m autotune run --workload agent_tool --n 6 --top 6 \
+  --preset agent_tool_c005 --gpu 1 --port 8011 --seed 42 --no-sanity
+```
+
+报告里 baseline 自动识别为 `c000`（该 workload 的 baseline anchor），Δ 不再 n/a：
+
+| 候选 | 来源 | 配置 (block/seqs/batch/mem) | 吞吐 | TTFT p99 | E2E p99 | ΔE2E | 显存 |
+|---|---|---|---|---|---|---|---|
+| c000 | anchor | 64/16/8192/0.85 | 4.2 | 1980.7 | 3409.5 | baseline | 68.1 |
+| **c001** | **anchor（proposer）** | **16/24/8192/0.88** | **4.6** | **367.0** | **2090.4** | **-38.7%** | 69.7 |
+| c002 | anchor | 64/8/4096/0.80 | 3.8 | 3364.4 | 4873.8 | +42.9% | 65.2 |
+| c003 | diverse | 128/16/8192/0.85 | 4.1 | 2048.8 | 3478.2 | +2.0% | 68.2 |
+| c004 | diverse | 64/32/16384/0.88 | 4.5 | 407.9 | 2106.1 | -38.2% | 69.9 |
+| c005 | diverse | 64/8/4096/0.78/prefix off | 3.6 | 3784.6 | 5394.1 | +58.2% | 62.3 |
+| preset_c005 | preset | 64/24/8192/0.88 | 4.5 | 394.8 | 2110.6 | -38.1% | 70.5 |
+
+结论：
+
+- **harness 的 proposer（c001）自己就找到了 -38.7% 的配置**，与人工 preset（-38.1%）同一平台期；
+  说明收益不依赖人工写死参数；
+- 同一批里也能看到反面：`seqs=8`（c002/c005）+ `prefix off`（c005）会退化 43%~58% —— 报告能自动区分；
+- 修复了两个报告层缺陷：① `--preset` 候选没被识别为 baseline（Δ=n/a）；② RunRecord 一律写 `short_chat`，
+  导致 agent_tool/long_context 批次找不到 baseline anchor。
+
+证据：
+
+```text
+reports/ai4ai_harness_v0.5_preset_demo_20261114.md   # 本次 propose→run→report 报告
+远端: results/autotune_preset_demo_20261114_181907/（mvp.db + report.md）
+```
+
 ## 5. 自迭代证据：lesson 真的改了搜索空间
 
 把 baseline ×3、Round 2、首轮 MVP 低并发记录合并成 33 条历史，跑 2 轮真机 loop（batch `loop2v2`）。

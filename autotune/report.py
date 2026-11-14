@@ -198,8 +198,26 @@ def _is_default_baseline(policy: Policy) -> bool:
     )
 
 
+def _is_workload_baseline(record: RunRecord) -> bool:
+    """该记录是否等于它所属 workload 的 baseline anchor。
+
+    agent_tool / long_context 的 baseline 不是全局默认策略（block 64 / max_model_len 32K），
+    只看 :func:`_is_default_baseline` 会把它们漏掉，导致整批 Δ 变成 n/a。
+    """
+    workload = record.workload if isinstance(record.workload, dict) else {}
+    name = workload.get("name")
+    if not name:
+        return False
+    try:
+        from autotune.space import anchors
+
+        return _policy_of(record).canonical() == anchors(str(name))[0].canonical()
+    except Exception:  # noqa: BLE001 - 未知 workload / 坏记录不参与 baseline 判定
+        return False
+
+
 def _baseline_record(records: Sequence[RunRecord]) -> Optional[RunRecord]:
-    """优先 artifacts 标记，其次默认 baseline 参数，最后第一个 ok 记录。"""
+    """优先 artifacts 标记，其次默认 baseline 参数 / workload baseline anchor，最后第一个 ok 记录。"""
     for record in records:
         artifacts = record.artifacts if isinstance(record.artifacts, dict) else {}
         if artifacts.get("baseline") is True:
@@ -208,7 +226,9 @@ def _baseline_record(records: Sequence[RunRecord]) -> Optional[RunRecord]:
         if _source_of(record) == "baseline":
             return record
     for record in records:
-        if record.verdict == VERDICT_OK and _is_default_baseline(_policy_of(record)):
+        if record.verdict == VERDICT_OK and (
+            _is_default_baseline(_policy_of(record)) or _is_workload_baseline(record)
+        ):
             return record
     return None
 
@@ -326,7 +346,11 @@ def _failure_signatures(records: Sequence[RunRecord]) -> Dict[str, List[str]]:
             continue
         # baseline 是参照，不参与“尾部偏高/吞吐偏低”的失败归因
         artifacts = record.artifacts if isinstance(record.artifacts, dict) else {}
-        if artifacts.get("baseline") is True or _is_default_baseline(_policy_of(record)):
+        if (
+            artifacts.get("baseline") is True
+            or _is_default_baseline(_policy_of(record))
+            or _is_workload_baseline(record)
+        ):
             continue
         e2e = _metric(record, "e2e_p99")
         if best_e2e and e2e is not None and e2e > best_e2e * 1.5:

@@ -114,12 +114,56 @@ def _load_candidates(args: argparse.Namespace, db: Path) -> List[Candidate]:
     return cands
 
 
-def _persist(db: Path, cands: List[Candidate], results: List[EvalResult]) -> List[RunRecord]:
+def _baseline_policies(workload: str) -> List[str]:
+    """返回“baseline”口径的 canonical 列表（默认策略 + 该 workload 的 baseline anchor）。
+
+    报告里的 Δ 必须跟同批 baseline 比；agent_tool / long_context 的 baseline anchor
+    不是全局默认策略（block/seqs/max_model_len 不同），只按默认策略判断会全部变成 n/a。
+    """
+    from autotune.space import anchors
+
+    out = {Policy().canonical()}
+    try:
+        out.add(anchors(workload)[0].canonical())
+    except Exception:  # noqa: BLE001 - 未知 workload 时只认默认策略
+        pass
+    return sorted(out)
+
+
+def _workload_meta(workload: str) -> Dict[str, Any]:
+    """取该 workload 的真实 profile 元数据（写进 RunRecord）。
+
+    以前统一写 ``config.WORKLOAD``（short_chat），导致 agent_tool / long_context 的记录
+    在库里也标成 short_chat，报告无法识别它们的 baseline anchor。
+    """
+    try:
+        from autotune.workloads import load_workload
+
+        profile = load_workload(workload)
+        return {
+            "name": profile.name,
+            "mode": profile.mode,
+            "concurrency": profile.concurrency,
+            "trace": profile.trace,
+            "limit": profile.limit,
+            "repeat": 1,
+        }
+    except Exception:  # noqa: BLE001 - 未知 workload 退回默认元数据但保留名字
+        return {**config.WORKLOAD, "name": workload}
+
+
+def _persist(
+    db: Path,
+    cands: List[Candidate],
+    results: List[EvalResult],
+    workload: str = config.DEFAULT_WORKLOAD,
+) -> List[RunRecord]:
     """把本轮结果写入 SQLite，并返回本轮 RunRecord（报告只渲染这一批）。"""
     from autotune.memory import insert_run, make_record
 
     by_id = {c.id: c for c in cands}
-    baseline_policy = Policy().canonical()
+    baseline_policies = set(_baseline_policies(workload))
+    workload_meta = _workload_meta(workload)
     records: List[RunRecord] = []
     for r in results:
         c = by_id.get(r.candidate_id)
@@ -128,10 +172,10 @@ def _persist(db: Path, cands: List[Candidate], results: List[EvalResult]) -> Lis
         artifacts = dict(r.artifacts or {})
         artifacts.setdefault("candidate_id", c.id)
         artifacts.setdefault("source", c.source)
-        if c.policy.canonical() == baseline_policy or c.source == "baseline":
+        if c.policy.canonical() in baseline_policies or c.source == "baseline":
             artifacts["baseline"] = True
         r.artifacts = artifacts
-        record = make_record(c, r, config.WORKLOAD, config.MACHINE)
+        record = make_record(c, r, workload_meta, config.MACHINE)
         insert_run(db, record)
         records.append(record)
     return records
@@ -162,7 +206,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         root=args.root,
         sanity=not args.no_sanity,
     )
-    records = _persist(db, cands, results)
+    records = _persist(db, cands, results, workload=args.workload)
     print(f"[ok] persisted {len(records)} run records -> {db}")
 
     out = Path(args.report_out)
@@ -243,7 +287,7 @@ def cmd_mvp(args: argparse.Namespace) -> int:
         root=args.root,
         sanity=not args.no_sanity,
     )
-    records = _persist(db, top, results)
+    records = _persist(db, top, results, workload=args.workload)
     print(f"[ok] persisted {len(records)} run records")
 
     print("[3/4] report")
