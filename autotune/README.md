@@ -157,7 +157,61 @@ python3 -m unittest autotune.tests.test_loop_fake -v
 
 ---
 
-## 8. 下一步
+## 8. 等卡 watcher（自动等 GPU 空闲后跑 MVP）
+
+只读监控，不 kill 任何进程；只有连续 N 次采样都空闲、且 `preflight` 通过，才启动 `autotune mvp`。
+
+```bash
+# 一次性看当前状态（0=有空卡，1=全忙）
+bash autotune/scripts/watch_and_run.sh --once
+
+# 干跑：检测到空闲后只打印命令，不启动
+bash autotune/scripts/watch_and_run.sh --dry-run --interval-s 10
+
+# 后台等待（推荐）
+nohup setsid bash autotune/scripts/watch_and_run.sh \
+  --gpus 0,1 --timeout-hours 24 --interval-s 60 --stable-checks 3 \
+  > "$ZGCA_ROOT/results/watch_console.log" 2>&1 &
+```
+
+默认行为：
+
+| 项 | 默认 |
+|---|---|
+| 目标 GPU | `0,1` |
+| 采样间隔 | 60s |
+| 连续空闲次数 | 3 次（约 3 分钟） |
+| 等待超时 | 24h |
+| 显存阈值 | ≤5 GiB |
+| 利用率阈值 | ≤5% |
+| 应用显存阈值 | ≤2 GiB（容忍已知 keep-alive 残留） |
+| sanity | 默认关闭（`--sanity` 打开） |
+| 启动前 | 再跑 `runtime_guard.preflight`（显存/端口/冻结） |
+
+产物：
+
+```text
+autotune/runs/watch_status.json          # 当前状态、pid、选中 GPU/端口、命令
+autotune/runs/watch_<ts>.log             # watcher 自己的日志
+autotune/runs/watch_run_<ts>_gpuX/
+  mvp.db  report.md  report.json  candidates.json  mvp_console.log
+```
+
+停止：
+
+```bash
+python3 - <<'PY'
+import json
+p=json.load(open('autotune/runs/watch_status.json'))
+print(p.get('pid'))
+PY
+# kill <pid>
+```
+
+> watcher 不碰别人的进程；如果目标卡一直有真实任务，它会一直等到 `--timeout-hours`。
+> 想先验证整条链路，可加 `--fake`：检测到空闲后跑 fake evaluator，不占 GPU。
+
+## 9. 下一步
 
 1. Day 2：真跑 baseline + 4 候选，出第一份真机报告。
 2. 加 `agent_tool` 负载与 TTL 保留维度。
