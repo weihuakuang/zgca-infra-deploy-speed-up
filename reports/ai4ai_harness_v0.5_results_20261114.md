@@ -31,6 +31,8 @@ E2E p99   5989.5 ± 49.9 ms      CV 0.83%
 **agent_tool 搜索**：`c005`（24 seqs / 0.88 mem / prefix on）相对 baseline：
 **E2E p99 -38.3%、TTFT p99 -80.4%、吞吐 +9.9%**，显存 +2.3%。
 
+**严格性**：8 条固定 prompt strict token 通过；**120 条 trace strict 为 115/120（5 条失败，17 token）**，尚未全量通过。
+
 ---
 
 ## 1. 实验设置
@@ -154,6 +156,38 @@ elapsed: 201.6 s
 
 > 这是 batch-invariant 参考下的 token 级严格比对，但只覆盖 8 条固定 prompt；  
 > 还不是 120 条 trace 全量 token 门禁。
+
+## 4.7.1 120 条 trace strict：未通过
+
+把 strict prompt 从 8 条扩到 short_chat 前 120 条：
+
+```text
+status: fail
+rows: 120
+pass: 115
+fail: 5
+token mismatches: 17
+failed rows: 6, 27, 33, 54, 99
+```
+
+失败样例（首个差异位置）：
+
+```text
+row 6:  first_diff=1, 8 vs 8 tokens
+row 27: first_diff=3, 8 vs 8 tokens
+row 33: first_diff=1, 8 vs 8 tokens
+row 54: first_diff=0, 8 vs 8 tokens
+row 99: first_diff=6, 8 vs 8 tokens
+```
+
+结论：
+
+- **c004（block 64 / seqs 128 / batch 16384）不是全量 strict 无损**；
+- 8 条固定 prompt 的 pass 不足以代表 120 条 trace；
+- 差异可能来自 block_size/批组成/prefix caching 的数值路径，需要进一步定位；
+- 不能把 c004 的 -17% E2E 称为“全量无损加速”，只能称为“8 条 strict + 120 条 95.8% token 一致”。
+
+证据：`reports/ai4ai_harness_v0.5_strict_lossless_120c_20261114.json`
 
 ## 4.8 agent_tool baseline（session 模式）
 
@@ -322,7 +356,7 @@ m80   5931.6 ms / 13.00 rps / 65.00 GB
 ## 8. 限制（必须写清）
 
 - 只用 `short_chat` 120 条子集、C=64；baseline、`c004`、`m78` 各做了 3 次，其余候选为单次。
-- 主实验 `--no-sanity`；另有 4 条 sanity smoke 和 8 条 `VLLM_BATCH_INVARIANT=1` strict token 比对（`c004` 通过）；尚未覆盖 120 条全量 trace，不能宣称“全量无损加速”。
+- 主实验 `--no-sanity`；4 条 sanity smoke 和 8 条 strict token 比对通过；**120 条 strict 为 115/120，5 条失败**，不能宣称“全量无损加速”。
 - 只用了 GPU1；GPU0 被另一个实验占用，未做双卡/PD/TP。
 - agent_tool 已跑 baseline + 2 轮 prefix-retention/高并发搜索；真正 TTL pinning（工具等待期钉住 KV）尚未实现。
 - `m78` 与 baseline 的 E2E 差异在噪声内（-1.1%，CV 0.83%），显存差异是明确的；`c004` 的延迟差异远大于噪声。
@@ -366,7 +400,7 @@ reports/ai4ai_harness_v0.5_loop2v2_20261114.json
 ## 10. 下一步
 
 1. `c004` 与 `m78` 已各 repeat 3 次；下一步把 repeat 扩展到 agent_tool/offload。
-2. strict token 比对已通过 8 条 prompt；下一步扩到 120 条 trace 全量。
+2. strict 120 条为 115/120；下一步定位 5 条差异（block/batch/prefix 数值路径）并找全量无损配置。
 3. `agent_tool` prefix-retention/高并发搜索已跑；下一步实现真正 TTL pinning hook，验证工具等待期 KV 保留。
 4. GPU0 空出后跑 2 副本 / PD 对比。
 5. 把本轮 lessons 写回 memory，继续 3–5 轮自迭代。
