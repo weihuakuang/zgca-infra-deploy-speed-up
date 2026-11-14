@@ -246,6 +246,32 @@ report.json             # 轮次 + 快照 + lessons + Pareto
 
 首轮真机结果见 [reports/ai4ai_harness_v0.5_results_20261114.md](../reports/ai4ai_harness_v0.5_results_20261114.md)。
 
+### 9.1 Strict lossless（batch-invariant token 比对）
+
+```bash
+python3 -m autotune.strict_lossless \
+  --reference-policy configs/engine/strict_baseline.json \
+  --candidate-policy configs/engine/strict_c004.json \
+  --gpu 1 --ref-port 8012 --cand-port 8013 \
+  --model "$ZGCA_MODEL" --vllm-bin "$ZGCA_VLLM_BIN" --root "$ZGCA_ROOT" \
+  --out results/strict_lossless.json
+```
+
+- 两个服务都带 `VLLM_BATCH_INVARIANT=1`；
+- 8 条固定 prompt、单请求顺序采集、`return_token_ids=true`；
+- 逐 token 比对 + 文本全等；`status=pass/fail`。
+
+### 9.2 agent_tool workload
+
+```bash
+python3 -m autotune run --workload agent_tool --top 1 \
+  --gpu 1 --port 8011 --budget-min 60 --no-sanity \
+  --candidates <agent_candidates.json> --db <out>/mvp.db --report-out <out>/report.md
+```
+
+`Evaluator` 会从 `workloads.load_workload("agent_tool")` 读取：
+`mode=session`、`concurrency=20`、`limit=60`、`trace=agent_tool_tau_20x3.jsonl`。
+
 ## 10. 下一步
 
 1. Day 2：真跑 baseline + 4 候选，出第一份真机报告。
