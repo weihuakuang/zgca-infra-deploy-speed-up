@@ -31,7 +31,7 @@ E2E p99   5989.5 ± 49.9 ms      CV 0.83%
 **agent_tool 搜索**：`c005`（24 seqs / 0.88 mem / prefix on）相对 baseline：
 **E2E p99 -38.3%、TTFT p99 -80.4%、吞吐 +9.9%**，显存 +2.3%。
 
-**严格性**：8 条固定 prompt strict token 通过；**120 条 trace strict 为 115/120（5 条失败，17 token）**，尚未全量通过。
+**严格性**：8 条固定 prompt strict token 通过；**120 条 trace strict 为 115/120（5 条失败，17 token）**，block 64/16 变体失败行完全相同，尚未全量通过。
 
 ---
 
@@ -188,6 +188,26 @@ row 99: first_diff=6, 8 vs 8 tokens
 - 不能把 c004 的 -17% E2E 称为“全量无损加速”，只能称为“8 条 strict + 120 条 95.8% token 一致”。
 
 证据：`reports/ai4ai_harness_v0.5_strict_lossless_120c_20261114.json`
+
+### 4.7.2 block=16 变体：同样 5/120 失败
+
+把 block_size 从 64 改成 16（seqs 128 / batch 16384 / mem 0.70），重跑 120 条：
+
+```text
+status: fail
+rows: 120
+bad: 5
+token mismatches: 17
+failed rows: 6, 27, 33, 54, 99   # 与 block=64 完全相同
+```
+
+说明：
+
+- 差异不是 block_size 引起的；
+- 更可能来自 `max_num_seqs=128` / `batch=16384` / prefix caching 的数值路径；
+- **c004 家族不能宣称全量 strict 无损**。要拿到“严格无损 + 高并发”，需要继续定位或改用更保守的 seqs/batch。
+
+证据：`reports/ai4ai_harness_v0.5_strict_lossless_120_b16_20261114.json`
 
 ## 4.8 agent_tool baseline（session 模式）
 
