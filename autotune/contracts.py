@@ -38,6 +38,7 @@ SOURCE_MUTATION = "mutation"
 SOURCE_DIVERSE = "diverse"
 SOURCE_RANDOM = "random"
 SOURCE_BASELINE = "baseline"
+SOURCE_PRESET = "preset"
 
 
 # ---------------------------------------------------------------------------

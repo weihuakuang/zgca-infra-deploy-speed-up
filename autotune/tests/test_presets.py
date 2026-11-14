@@ -60,6 +60,35 @@ class TestPresets(unittest.TestCase):
                 self.assertIn(name, text)
                 self.assertIn("strict=", text)
 
+    def test_as_candidates_marks_source_and_copies_policy(self) -> None:
+        cands = presets.as_candidates("short_chat", ["short_chat_strict_safe_m78"])
+        self.assertEqual(len(cands), 1)
+        c = cands[0]
+        self.assertEqual(c.id, "preset_short_chat_strict_safe_m78")
+        self.assertEqual(c.source, "preset")
+        self.assertTrue(c.reason.startswith("preset:"))
+        # 候选里的 policy 必须是副本，改动不能污染 preset
+        c.policy.max_num_seqs = 8
+        self.assertEqual(presets.get("short_chat_strict_safe_m78").policy.max_num_seqs, 128)
+
+    def test_as_candidates_defaults_to_recommended(self) -> None:
+        cands = presets.as_candidates("long_context")
+        self.assertEqual([c.id for c in cands], ["preset_long_context_strict_safe_m78"])
+        self.assertEqual(presets.as_candidates("no_such_workload"), [])
+
+    def test_as_candidates_rejects_workload_mismatch(self) -> None:
+        with self.assertRaises(ValueError):
+            presets.as_candidates("agent_tool", ["short_chat_strict_safe_m78"])
+
+    def test_cli_parses_preset_flag(self) -> None:
+        from autotune.__main__ import build_parser
+
+        args = build_parser().parse_args(
+            ["run", "--workload", "short_chat", "--preset", "short_chat_strict_safe_m78",
+             "--preset", "short_chat_high_gain_c004"]
+        )
+        self.assertEqual(args.preset, ["short_chat_strict_safe_m78", "short_chat_high_gain_c004"])
+
 
 if __name__ == "__main__":
     unittest.main()

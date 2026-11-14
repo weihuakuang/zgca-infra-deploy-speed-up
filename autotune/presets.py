@@ -14,9 +14,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Sequence, Tuple
 
-from autotune.contracts import Policy
+from autotune.contracts import SOURCE_PRESET, Candidate, Policy
 
 __all__ = [
     "Preset",
@@ -24,9 +24,11 @@ __all__ = [
     "SHORT_CHAT_STRICT_SAFE_M78",
     "SHORT_CHAT_HIGH_GAIN_C004",
     "AGENT_TOOL_C005",
+    "LONG_CONTEXT_STRICT_SAFE_M78",
     "recommended",
     "get",
     "describe",
+    "as_candidates",
 ]
 
 
@@ -241,3 +243,37 @@ def describe(preset: Preset) -> str:
     if "delta_throughput_pct" in ev:
         bits.append(f"Δrps={ev['delta_throughput_pct']}%")
     return " ".join(bits)
+
+
+def as_candidates(
+    workload: str,
+    names: Sequence[str] | None = None,
+) -> List[Candidate]:
+    """把 preset 转成候选列表（用于 ``autotune run --preset``）。
+
+    - ``names=None`` 时取该 workload 的全部推荐配置；
+    - 名字未知抛 ``KeyError``（由调用方转成友好提示）；
+    - 候选 id 固定为 ``preset_<name>``，方便在 SQLite 里追溯来源。
+    """
+    chosen = (
+        [get(n) for n in names]
+        if names is not None
+        else recommended(workload)
+    )
+    out: List[Candidate] = []
+    for preset in chosen:
+        if preset.workload != workload:
+            raise ValueError(
+                f"preset {preset.name!r} 属于 {preset.workload!r}，不能用于 {workload!r}"
+            )
+        out.append(
+            Candidate(
+                id=f"preset_{preset.name}",
+                policy=Policy.from_dict(preset.policy.to_dict()),
+                source=SOURCE_PRESET,
+                predicted={},
+                reason=f"preset: {preset.note or preset.name}",
+                valid=True,
+            )
+        )
+    return out

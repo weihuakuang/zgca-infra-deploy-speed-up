@@ -5,6 +5,8 @@
   python -m autotune seeds   --from results --db autotune/runs/mvp.db
   python -m autotune propose --workload short_chat --n 24 --top 5 --seed 42
   python -m autotune run     --workload short_chat --gpu 1 --port 8010 --budget-min 90
+  python -m autotune run     --workload short_chat --gpu 1 --preset short_chat_strict_safe_m78
+  python -m autotune presets --workload short_chat
   python -m autotune report  --db autotune/runs/mvp.db --out autotune/runs/report.md
   python -m autotune mvp     --workload short_chat --gpu 1 --budget-min 90 --seed 42
 """
@@ -97,7 +99,19 @@ def _load_candidates(args: argparse.Namespace, db: Path) -> List[Candidate]:
         cands = build_candidates(db, args.workload, args.n, args.seed)
         print(f"[info] built {len(cands)} candidates (seed={args.seed})")
     rows = query_runs(db, args.workload, k=64)
-    return rank_candidates(cands, rows, args.top)
+    cands = rank_candidates(cands, rows, args.top)
+    extra_names = list(getattr(args, "preset", []) or [])
+    if extra_names:
+        from autotune import presets as presets_mod
+
+        extra = presets_mod.as_candidates(args.workload, extra_names)
+        seen = {c.policy.canonical() for c in cands}
+        added = [c for c in extra if c.policy.canonical() not in seen]
+        if added:
+            print(f"[info] appended {len(added)} preset candidate(s): "
+                  + ", ".join(c.id for c in added))
+            cands = added + cands
+    return cands
 
 
 def _persist(db: Path, cands: List[Candidate], results: List[EvalResult]) -> List[RunRecord]:
@@ -168,6 +182,31 @@ def cmd_report(args: argparse.Namespace) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     render_report(records, str(out), _meta(args, fake=fake))
     print(f"[ok] {len(records)} records -> {out}")
+    return 0
+
+
+def cmd_presets(args: argparse.Namespace) -> int:
+    """列出已验证的 preset（可按 workload 过滤）。"""
+    from autotune import presets as presets_mod
+
+    names = (
+        [p.name for p in presets_mod.recommended(args.workload)]
+        if args.workload
+        else sorted(presets_mod.PRESETS)
+    )
+    if not names:
+        print(f"[info] {args.workload!r} 没有已验证的 preset")
+        return 0
+    rows = [presets_mod.get(n) for n in names]
+    if args.json:
+        print(json.dumps([p.to_dict() for p in rows], ensure_ascii=False, indent=2))
+        return 0
+    for p in rows:
+        print(presets_mod.describe(p))
+        print(f"  policy: block={p.policy.block_size} seqs={p.policy.max_num_seqs} "
+              f"batch={p.policy.max_num_batched_tokens} mem={p.policy.gpu_memory_utilization:.2f} "
+              f"prefix={p.policy.enable_prefix_caching} max_len={p.policy.max_model_len}")
+        print(f"  note: {p.note}")
     return 0
 
 
@@ -252,8 +291,15 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(sp)
     sp.add_argument("--n", type=int, default=config.DEFAULT_N)
     sp.add_argument("--candidates", default="")
+    sp.add_argument("--preset", action="append", default=[],
+                    help="追加已验证 preset（可多次；名字见 `autotune presets`）")
     sp.add_argument("--report-out", default=str(config.RUNS_DIR / "report.md"))
     sp.set_defaults(func=cmd_run)
+
+    sp = sub.add_parser("presets", help="列出已验证的推荐配置")
+    sp.add_argument("--workload", default="", help="空 = 全部 workload")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_presets)
 
     sp = sub.add_parser("report", help="从 SQLite 生成报告")
     add_common(sp)
