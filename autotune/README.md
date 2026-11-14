@@ -211,7 +211,42 @@ PY
 > watcher 不碰别人的进程；如果目标卡一直有真实任务，它会一直等到 `--timeout-hours`。
 > 想先验证整条链路，可加 `--fake`：检测到空闲后跑 fake evaluator，不占 GPU。
 
-## 9. 下一步
+## 9. v0.5 自迭代（lessons → space → 下一轮）
+
+```bash
+# 离线 3 轮，不碰 GPU
+python3 -m autotune.loop --fake --rounds 3 --patience 2 \
+  --db /tmp/loop.db --out /tmp/loop.json
+
+# 真机 2 轮（GPU1，端口 8011）
+python3 -m autotune.loop \
+  --db autotune/runs/loop.db --workload short_chat \
+  --gpu 1 --port 8011 --rounds 2 --patience 1 --top 5 --n 24 \
+  --seed 2028 --no-sanity --batch-id loop2v2 \
+  --out autotune/runs/loop.json
+```
+
+流程：
+
+```text
+plan → analyze → space.update → propose → rank
+     → evaluate → memory → surrogate.fit → stop → report
+```
+
+产物：
+
+```text
+rounds/<round_id>/      # plan / space_version / candidates / lessons / stop_reason
+space_snapshots         # ss-0001 -> ss-0002，含 forced 高并发
+lessons                 # low_throughput_family / no_effect_dimension / ...
+report.json             # 轮次 + 快照 + lessons + Pareto
+```
+
+**证据隔离**：`batch-id` + `round_id` + `candidate.id` 组成 run_id，避免不同实验覆盖同一 `autotune/runs/mvp_*`。
+
+首轮真机结果见 [reports/ai4ai_harness_v0.5_results_20261114.md](../reports/ai4ai_harness_v0.5_results_20261114.md)。
+
+## 10. 下一步
 
 1. Day 2：真跑 baseline + 4 候选，出第一份真机报告。
 2. 加 `agent_tool` 负载与 TTL 保留维度。
