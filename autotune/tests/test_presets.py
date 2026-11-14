@@ -76,6 +76,14 @@ class TestPresets(unittest.TestCase):
         self.assertEqual([c.id for c in cands], ["preset_long_context_strict_safe_m78"])
         self.assertEqual(presets.as_candidates("no_such_workload"), [])
 
+    def test_agent_tool_default_is_zero_vram_cost(self) -> None:
+        items = presets.recommended("agent_tool")
+        self.assertEqual(items[0].name, "agent_tool_b16s24m85")
+        self.assertAlmostEqual(items[0].policy.gpu_memory_utilization, 0.85)
+        self.assertEqual(items[0].policy.max_num_seqs, 24)
+        self.assertLess(items[0].evidence["delta_e2e_p99_pct"], -35.0)
+        self.assertEqual(items[0].evidence["delta_vram_pct"], 0.0)
+
     def test_as_candidates_rejects_workload_mismatch(self) -> None:
         with self.assertRaises(ValueError):
             presets.as_candidates("agent_tool", ["short_chat_strict_safe_m78"])

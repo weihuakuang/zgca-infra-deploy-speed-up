@@ -23,6 +23,7 @@ __all__ = [
     "PRESETS",
     "SHORT_CHAT_STRICT_SAFE_M78",
     "SHORT_CHAT_HIGH_GAIN_C004",
+    "AGENT_TOOL_B16S24M85",
     "AGENT_TOOL_C005",
     "LONG_CONTEXT_STRICT_SAFE_M78",
     "recommended",
@@ -136,7 +137,46 @@ SHORT_CHAT_HIGH_GAIN_C004 = Preset(
     ),
 )
 
-# agent_tool：高并发 + 前缀复用（E2E -38%，3 次重复）
+# agent_tool：零显存代价的 -38%（block16 + seqs24 + mem0.85，2 次重复）
+AGENT_TOOL_B16S24M85 = Preset(
+    name="agent_tool_b16s24m85",
+    workload="agent_tool",
+    policy=Policy(
+        block_size=16,
+        max_num_seqs=24,
+        max_num_batched_tokens=8192,
+        gpu_memory_utilization=0.85,
+        enable_prefix_caching=True,
+        kv_offloading_size_gib=0,
+        max_model_len=32768,
+    ),
+    strict_status="untested",
+    evidence={
+        "throughput_rps": 4.55,
+        "ttft_p99_ms": 374.0,
+        "e2e_p99_ms": 2099.6,
+        "vram_peak_gb": 68.09,
+        "baseline_throughput_rps": 4.16,
+        "baseline_ttft_p99_ms": 1976.1,
+        "baseline_e2e_p99_ms": 3404.9,
+        "baseline_vram_peak_gb": 68.09,
+        "delta_throughput_pct": 9.4,
+        "delta_ttft_p99_pct": -81.1,
+        "delta_e2e_p99_pct": -38.3,
+        "delta_vram_pct": 0.0,
+        "repeats": 2,
+    },
+    sources=(
+        "reports/ai4ai_harness_v0.5_agent_b16m85_20261114.md",
+        "reports/ai4ai_harness_v0.5_agent_plateau_20261114.md",
+    ),
+    note=(
+        "agent_tool 新默认：与 c005 同速（E2E -38.3%）但显存不涨（0.0%，c005 是 +3.6%）；"
+        "瓶颈是 seqs/前缀复用，不是 gpu_memory_utilization。"
+    ),
+)
+
+# agent_tool：旧默认（mem0.88），保留作为对照
 AGENT_TOOL_C005 = Preset(
     name="agent_tool_c005",
     workload="agent_tool",
@@ -218,6 +258,7 @@ PRESETS: Dict[str, Preset] = {
     for p in (
         SHORT_CHAT_STRICT_SAFE_M78,
         SHORT_CHAT_HIGH_GAIN_C004,
+        AGENT_TOOL_B16S24M85,
         AGENT_TOOL_C005,
         LONG_CONTEXT_STRICT_SAFE_M78,
     )
