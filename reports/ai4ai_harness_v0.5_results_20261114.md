@@ -14,8 +14,8 @@
 
 | 类型 | 配置 | 吞吐（3 次均值） | E2E p99（3 次均值） | 显存 | 相对 baseline 均值 |
 |---|---|---|---|---|---|
-| **延迟最优** | 128 seqs / 16384 batch / block 64 / mem 0.85 | **13.07 rps** | **4974.5 ± 9.1 ms** | 69.38 GB | **E2E -17.0%**，吞吐 +0.8%，显存 +0.3% |
-| **显存最优** | 64 seqs / 8192 batch / block 16 / mem **0.78** | 12.96 rps | 5984.8 ± 23.5 ms | **63.43 GB** | **显存 -8.3%**，E2E -0.1%，吞吐 -0.1% |
+| **延迟最优（非全量 strict）** | 128 seqs / 16384 batch / block 64 / mem 0.85 | **13.07 rps** | **4974.5 ± 9.1 ms** | 69.38 GB | **E2E -17.0%**，吞吐 +0.8%，显存 +0.3%；strict 115/120 |
+| **strict-safe 显存最优** | 128 seqs / 8192 batch / block 16 / mem **0.78** | 13.02 rps | 5924.9 ± 38.8 ms | **63.42 GB** | **显存 -8.0%**，E2E -3.3%，吞吐 +1.5%；strict **120/120** |
 
 Baseline ×3 噪声底：
 
@@ -25,8 +25,8 @@ E2E p99   5989.5 ± 49.9 ms      CV 0.83%
 显存      69.18 ± 0.34 GB       CV 0.49%
 ```
 
-> `m78` 在吞吐、E2E、显存三个维度都不差于 baseline 均值，且显存显著更低，属于严格 Pareto 改进（在测量噪声内）。  
-> `c004` 用 +0.7% 显存换 **-17.3% E2E p99**，属于延迟端的 Pareto 点。
+> `m78` 在吞吐、E2E、显存三个维度都不差于 baseline 均值，且显存显著更低，属于严格 Pareto 改进（在测量噪声内）；已通过 **120/120 strict**，并在 long_context 上复现 **显存 -7.7%、E2E 持平**。  
+> `c004` 用 +0.7% 显存换 **-17.3% E2E p99**，属于延迟端的 Pareto 点，但 strict 只有 115/120。
 
 **agent_tool 搜索**：`c005`（24 seqs / 0.88 mem / prefix on）相对 baseline：
 **E2E p99 -38.0%（×3 均值）、TTFT p99 -80.0%、吞吐 +9.9%**，显存 +3.5%。
@@ -365,6 +365,45 @@ policy: 64 block / 16 seqs / 8192 batch / 0.85 mem / prefix on
 - 原型保留为 S2 资产，不默认启用。
 
 证据：`reports/ai4ai_harness_v0.5_ttl_experiment_20261114.md`。
+
+## 4.12 long_context 覆盖：strict-safe m78 跨负载不退化
+
+补齐第三个负载 `long_context`（SWE-bench Verified 长 issue，10 条，C=10，max_model_len=32768），
+同一批次对照：
+
+| 候选 | 配置 (block/seqs/batch/mem) | 吞吐 (rps) | TTFT p99 | E2E p99 | 显存 |
+|---|---|---|---|---|---|
+| base | 16/64/8192/0.85 | 2.38 | 2249.7 | 4190.7 | 68.43 |
+| **m78 ×2** | **16/128/8192/0.78** | 2.38 | 2255.5 | **4187.9** | **63.19** |
+| s24m88 ×2 | 64/24/8192/0.88 | 2.40 | 2241.8 | 4163.8 | 71.47 |
+
+相对同批 base：
+
+- **m78：E2E -0.1%、吞吐 +0.2%（噪声内）、显存 -7.7%** → 长上下文下同样只赚显存、不掉性能；
+- s24m88：E2E -0.6%（噪声内），显存 +4.4% → agent_tool 的最优形状不能迁移到无共享前缀的长上下文。
+
+结论：m78 的显存收益来自 KV pool 容量（`gpu_memory_utilization`），与输入长度无关，
+因此 short_chat 上的 -8.0% 与 long_context 上的 -7.7% 互相印证；
+**m78 可以作为 strict-safe 默认候选**（`autotune/presets.py` 的 `short_chat_strict_safe_m78`）。
+
+证据：
+
+```text
+reports/ai4ai_harness_v0.5_long_context_20261114.json
+reports/ai4ai_harness_v0.5_long_context_coverage_20261114.md
+```
+
+## 4.13 推荐配置（presets）
+
+把已验证的配置固化到 `autotune/presets.py`，每条都绑定 strict 状态与证据：
+
+| preset | workload | strict | 关键收益 |
+|---|---|---|---|
+| `short_chat_strict_safe_m78` | short_chat | **pass（120/120）** | 显存 -8.0%，E2E -3.3%（同批） |
+| `short_chat_high_gain_c004` | short_chat | partial（115/120） | E2E -17.0%，不可称全量无损 |
+| `agent_tool_c005` | agent_tool | untested | E2E -38.0%，TTFT -80.0% |
+
+`recommended("short_chat")` 会把 `pass` 的 preset 排在最前，避免报告误用 c004 的 -17%。
 
 ## 5. 自迭代证据：lesson 真的改了搜索空间
 

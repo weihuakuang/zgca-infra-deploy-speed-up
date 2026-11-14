@@ -1,0 +1,199 @@
+"""经过真机验证的推荐配置（presets）。
+
+每个 preset 都绑定一份可复核的证据：指标、strict 结论、证据文件路径。
+这里的条目**只读**，不会被搜索器修改；它们用于：
+
+- 新批次实验时作为 anchor / 对照，避免每次都从 baseline 重新探索；
+- 报告与对外口径统一（尤其是“是否全量 strict 无损”）；
+- ``autotune.presets.recommended(workload)`` 给出该负载的默认候选。
+
+约定：
+- ``strict_status`` 只能是 ``"pass"`` / ``"partial"`` / ``"untested"``；
+- 只有 ``"pass"`` 的配置可以标注“严格无损”；``"partial"`` 必须写明失败行数。
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Tuple
+
+from autotune.contracts import Policy
+
+__all__ = [
+    "Preset",
+    "PRESETS",
+    "SHORT_CHAT_STRICT_SAFE_M78",
+    "SHORT_CHAT_HIGH_GAIN_C004",
+    "AGENT_TOOL_C005",
+    "recommended",
+    "get",
+    "describe",
+]
+
+
+@dataclass(frozen=True)
+class Preset:
+    """一个带证据的推荐配置。"""
+
+    name: str
+    workload: str
+    policy: Policy
+    strict_status: str  # pass / partial / untested
+    evidence: Dict[str, Any] = field(default_factory=dict)
+    sources: Tuple[str, ...] = ()
+    note: str = ""
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "name": self.name,
+            "workload": self.workload,
+            "policy": self.policy.to_dict(),
+            "strict_status": self.strict_status,
+            "evidence": dict(self.evidence),
+            "sources": list(self.sources),
+            "note": self.note,
+        }
+
+    def is_strict_lossless(self) -> bool:
+        return self.strict_status == "pass"
+
+
+# short_chat：严格无损 + 低显存（120/120 strict，同批显存 -8.0%）
+SHORT_CHAT_STRICT_SAFE_M78 = Preset(
+    name="short_chat_strict_safe_m78",
+    workload="short_chat",
+    policy=Policy(
+        block_size=16,
+        max_num_seqs=128,
+        max_num_batched_tokens=8192,
+        gpu_memory_utilization=0.78,
+        enable_prefix_caching=True,
+        kv_offloading_size_gib=0.0,
+        max_model_len=8192,
+    ),
+    strict_status="pass",
+    evidence={
+        "throughput_rps": 13.02,
+        "e2e_p99_ms": 5924.9,
+        "vram_peak_gb": 63.42,
+        "baseline_throughput_rps": 12.83,
+        "baseline_e2e_p99_ms": 6126.8,
+        "baseline_vram_peak_gb": 68.95,
+        "delta_throughput_pct": 1.5,
+        "delta_e2e_p99_pct": -3.3,
+        "delta_vram_pct": -8.0,
+        "strict_rows": "120/120",
+        "repeats": 3,
+        "long_context_delta_e2e_p99_pct": -0.1,
+        "long_context_delta_vram_pct": -7.7,
+    },
+    sources=(
+        "reports/ai4ai_harness_v0.5_strict_lossless_safe120_m78_20261114.json",
+        "reports/ai4ai_harness_v0.5_strict_mem_repeat_20261114.md",
+        "reports/ai4ai_harness_v0.5_strict_diagnosis_20261114.md",
+        "reports/ai4ai_harness_v0.5_long_context_20261114.json",
+    ),
+    note=(
+        "strict-safe 主候选：batch=8192 是 strict 阈值上限，>8192 会复现 5/120 失败；"
+        "long_context 上 E2E 持平、显存同样 -7.7%。"
+    ),
+)
+
+# short_chat：大收益但非全量 strict（strict 115/120）
+SHORT_CHAT_HIGH_GAIN_C004 = Preset(
+    name="short_chat_high_gain_c004",
+    workload="short_chat",
+    policy=Policy(
+        block_size=64,
+        max_num_seqs=128,
+        max_num_batched_tokens=16384,
+        gpu_memory_utilization=0.85,
+        enable_prefix_caching=True,
+        kv_offloading_size_gib=0.0,
+        max_model_len=8192,
+    ),
+    strict_status="partial",
+    evidence={
+        "e2e_p99_ms": 4974.5,
+        "delta_e2e_p99_pct": -17.0,
+        "strict_rows": "115/120",
+        "strict_token_mismatch": "17/960",
+        "strict_fail_rows": [6, 27, 33, 54, 99],
+    },
+    sources=(
+        "reports/ai4ai_harness_v0.5_strict_lossless_120c_20261114.json",
+        "reports/ai4ai_harness_v0.5_strict_diagnosis_20261114.md",
+    ),
+    note="只能标注“非全量 strict”：-17% E2E 与 5/120 strict 失败同源于 batch=16384。",
+)
+
+# agent_tool：高并发 + 前缀复用（E2E -38%，3 次重复）
+AGENT_TOOL_C005 = Preset(
+    name="agent_tool_c005",
+    workload="agent_tool",
+    policy=Policy(
+        block_size=64,
+        max_num_seqs=24,
+        max_num_batched_tokens=8192,
+        gpu_memory_utilization=0.88,
+        enable_prefix_caching=True,
+        kv_offloading_size_gib=0.0,
+        max_model_len=32768,
+    ),
+    strict_status="untested",
+    evidence={
+        "throughput_rps": 4.54,
+        "ttft_p99_ms": 397.4,
+        "e2e_p99_ms": 2113.4,
+        "vram_peak_gb": 70.49,
+        "baseline_throughput_rps": 4.13,
+        "baseline_ttft_p99_ms": 1987.5,
+        "baseline_e2e_p99_ms": 3406.3,
+        "delta_throughput_pct": 9.9,
+        "delta_ttft_p99_pct": -80.0,
+        "delta_e2e_p99_pct": -38.0,
+        "repeats": 3,
+    },
+    sources=(
+        "reports/ai4ai_harness_v0.5_agent_tool_repeat_20261114.md",
+        "reports/ai4ai_harness_v0.5_results_20261114.md",
+    ),
+    note="agent_tool 默认候选；strict 尚未跑（session 模式 token 比对口径未定义）。",
+)
+
+PRESETS: Dict[str, Preset] = {
+    p.name: p for p in (SHORT_CHAT_STRICT_SAFE_M78, SHORT_CHAT_HIGH_GAIN_C004, AGENT_TOOL_C005)
+}
+
+_BY_WORKLOAD: Dict[str, List[str]] = {}
+for _preset in PRESETS.values():
+    _BY_WORKLOAD.setdefault(_preset.workload, []).append(_preset.name)
+
+
+def recommended(workload: str) -> List[Preset]:
+    """返回该负载的推荐配置（按 strict_status 优先：pass > partial > untested）。
+
+    未知负载返回空列表；不抛异常，便于调用方遍历。
+    """
+    order = {"pass": 0, "partial": 1, "untested": 2}
+    names = _BY_WORKLOAD.get(str(workload), [])
+    return sorted((PRESETS[n] for n in names), key=lambda p: (order.get(p.strict_status, 9), p.name))
+
+
+def get(name: str) -> Preset:
+    """按名字取 preset；未知名字抛 ``KeyError`` 并带上可选列表。"""
+    if name not in PRESETS:
+        raise KeyError(f"未知 preset: {name!r}；可选 {sorted(PRESETS)}")
+    return PRESETS[name]
+
+
+def describe(preset: Preset) -> str:
+    """单行摘要，便于写进报告或 console 输出。"""
+    ev = preset.evidence
+    bits = [f"{preset.name} [{preset.workload}] strict={preset.strict_status}"]
+    if "delta_e2e_p99_pct" in ev:
+        bits.append(f"ΔE2E={ev['delta_e2e_p99_pct']}%")
+    if "delta_vram_pct" in ev:
+        bits.append(f"ΔVRAM={ev['delta_vram_pct']}%")
+    if "delta_throughput_pct" in ev:
+        bits.append(f"Δrps={ev['delta_throughput_pct']}%")
+    return " ".join(bits)

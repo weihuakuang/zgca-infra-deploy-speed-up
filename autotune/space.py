@@ -1113,6 +1113,15 @@ def validate(policy: Policy) -> Tuple[bool, str]:
     return _validate_with_workload(policy, "short_chat")
 
 
+def validate_with_workload(policy: Policy, workload: str) -> Tuple[bool, str]:
+    """按指定 workload 口径校验策略；返回 (ok, reason)，不抛异常。
+
+    ``agent_tool`` 的 seqs 上限是 32（32K 上下文），必须用对应口径校验，
+    否则 24 seqs 之类的合法配置会被 short_chat 口径误判。
+    """
+    return _validate_with_workload(policy, workload)
+
+
 def kv_budget(
     policy: Policy,
     profile: Optional[Dict[str, Any]] = None,

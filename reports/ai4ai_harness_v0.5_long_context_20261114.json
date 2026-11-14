@@ -1,0 +1,36 @@
+{
+  "batch": "autotune_longctx_20261114_172705",
+  "workload": "long_context",
+  "candidates": {
+    "base": {
+      "throughput_rps": 2.38,
+      "ttft_p99_ms": 2249.7,
+      "e2e_p99_ms": 4190.7,
+      "vram_peak_gb": 68.43
+    },
+    "s128m78_0": {
+      "throughput_rps": 2.38,
+      "ttft_p99_ms": 2262.6,
+      "e2e_p99_ms": 4195.1,
+      "vram_peak_gb": 62.92
+    },
+    "s128m78_1": {
+      "throughput_rps": 2.39,
+      "ttft_p99_ms": 2248.3,
+      "e2e_p99_ms": 4180.6,
+      "vram_peak_gb": 63.45
+    },
+    "s24m88_0": {
+      "throughput_rps": 2.4,
+      "ttft_p99_ms": 2234.6,
+      "e2e_p99_ms": 4156.7,
+      "vram_peak_gb": 71.56
+    },
+    "s24m88_1": {
+      "throughput_rps": 2.4,
+      "ttft_p99_ms": 2249.0,
+      "e2e_p99_ms": 4170.9,
+      "vram_peak_gb": 71.37
+    }
+  }
+}
