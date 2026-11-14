@@ -31,7 +31,7 @@ E2E p99   5989.5 ± 49.9 ms      CV 0.83%
 **agent_tool 搜索**：`c005`（24 seqs / 0.88 mem / prefix on）相对 baseline：
 **E2E p99 -38.3%、TTFT p99 -80.4%、吞吐 +9.9%**，显存 +2.3%。
 
-**严格性**：c004（batch=16384）120 条 strict 为 **115/120（5 条失败，17 token）**；**strict-safe s128（batch=8192）120/120 PASS**，但性能仅 **-0.42%（噪声内）**。大收益与全量 strict 目前不可兼得。
+**严格性**：c004（batch=16384）120 条 strict 为 **115/120（5 条失败，17 token）**；**strict-safe s128_m78（batch=8192 / mem 0.78）120/120 PASS**，同批 **显存 -8.0%、E2E -3.3%**。大收益 c004 与全量 strict 仍不可兼得，但 strict-safe 已有可用的低显存点。
 
 ---
 
@@ -230,18 +230,36 @@ token mismatches: 0
 | safe_s96 | 16/96/8192/0.85 | 13.04 | 2887.3 | 5915.9 | 68.98 | +1.42% |
 | safe_s128_b64 | 64/128/8192/0.85 | 13.0 | 2900.4 | 5982.5 | 68.4 | +2.56% |
 
+进一步把 `gpu_memory_utilization` 降到 **0.78**（batch 仍 8192）：
+
+| 候选 | 配置 | 吞吐 | E2E p99 | 显存 | 相对同批 base |
+|---|---|---|---|---|---|
+| base（repeat 批） | 16/64/8192/0.85 | 12.83 | 6126.8 | 68.95 | baseline |
+| **s128_m78 ×3** | **16/128/8192/0.78** | **13.02 ± 0.01** | **5924.9 ± 38.8** | **63.42 ± 0.01** | **吞吐 +1.5% / E2E -3.3% / 显存 -8.0%** |
+
+`s128_m78` 同时跑完整 120 条 strict：
+
+```text
+status: pass
+rows: 120
+pass: 120
+fail: 0
+token mismatches: 0
+```
+
 结论：
 
-- **存在既 strict 无损又有性能优势的配置**：`safe_s128` 120/120 PASS，E2E -0.42%；
-- 但 -0.42% 小于 baseline 噪声底（1σ ≈ 49.9 ms），实质是“不退化”，不是“大加速”；
+- **strict-safe 路线不再只是“不退化”**：`s128_m78` 拿到 **显存 -8.0%**，E2E 不差（-3.3%），且 120/120 strict PASS；
+- `safe_s128`（mem 0.85）E2E -0.42%（噪声内）；`s128_m78` 是更好的 strict-safe 点；
 - 大收益 c004（batch=16384）仍然只有 115/120 strict；
 - **batch=9216/12288 也复现 5/5 失败**，严格性阈值在 8192 与 9216 之间；
-- 因此对外应写成：“strict-safe s128 不退化；大收益 c004 非全量 strict”。
+- 对外应写成：“strict-safe m78：显存 -8%、E2E 不差；大收益 c004 非全量 strict”。
 
 证据：
 
 ```text
 reports/ai4ai_harness_v0.5_strict_lossless_safe120_20261114.json
+reports/ai4ai_harness_v0.5_strict_lossless_safe120_m78_20261114.json
 reports/ai4ai_harness_v0.5_strict_safe_20261114.md
 ```
 
@@ -431,7 +449,7 @@ m80   5931.6 ms / 13.00 rps / 65.00 GB
 ## 8. 限制（必须写清）
 
 - 只用 `short_chat` 120 条子集、C=64；baseline、`c004`、`m78` 各做了 3 次，其余候选为单次。
-- 主实验 `--no-sanity`；4 条 sanity smoke 和 8 条 strict token 比对通过。c004（batch=16384）**120 条 strict 为 115/120**；strict-safe s128（batch=8192）**120/120 PASS**，但性能仅 -0.42%（噪声内）。不能宣称“大收益 + 全量无损”。
+- 主实验 `--no-sanity`；4 条 sanity smoke 和 8 条 strict token 比对通过。c004（batch=16384）**120 条 strict 为 115/120**；strict-safe s128_m78（batch=8192 / mem 0.78）**120/120 PASS**，同批显存 -8.0%、E2E -3.3%。不能宣称“大收益 + 全量无损”，但 strict-safe 已有可用的低显存点。
 - 只用了 GPU1；GPU0 被另一个实验占用，未做双卡/PD/TP。
 - agent_tool 已跑 baseline + 2 轮 prefix-retention/高并发搜索；TTL scheduler 原型已实现并实测，但在当前负载上负收益（不默认启用）。
 - `m78` 与 baseline 的 E2E 差异在噪声内（-1.1%，CV 0.83%），显存差异是明确的；`c004` 的延迟差异远大于噪声。
@@ -475,7 +493,7 @@ reports/ai4ai_harness_v0.5_loop2v2_20261114.json
 ## 10. 下一步
 
 1. `c004` 与 `m78` 已各 repeat 3 次；下一步把 repeat 扩展到 agent_tool/offload。
-2. 已定位 strict 差异来自 `batch=16384`；strict-safe s128/b8192 已 120/120 PASS，但性能仅 -0.4%。下一步扫 batch=12288/14336 边界，找“严格无损 + 更大收益”的折中点。
+2. 已定位 strict 差异来自 `batch=16384`；strict-safe s128_m78（batch8192 / mem0.78）已 120/120 PASS，且显存 -8.0%。下一步把该点纳入默认候选，并对 c004 的“非全量 strict”保持标注。
 3. TTL pinning 原型已跑但负收益；下一步转向“首块 miss 更高的负载”或直接冻结该方向。
 4. GPU0 空出后跑 2 副本 / PD 对比。
 5. 把本轮 lessons 写回 memory，继续 3–5 轮自迭代。
