@@ -30,10 +30,10 @@ E2E p99   5989.5 ± 49.9 ms      CV 0.83%
 > `c004` 用 +0.7% 显存换 **-17.3% E2E p99**，属于延迟端的 Pareto 点，但 strict 只有 115/120。
 
 **agent_tool 搜索**：`b16s24m85`（16 block / 24 seqs / 0.85 mem / prefix on）相对 baseline：
-**E2E p99 -38.3%（×2）、TTFT p99 -81.1%、吞吐 +9.4%，显存 0.0%**；
+**E2E p99 -38.3%（×2）、TTFT p99 -81.1%、吞吐 +9.4%，显存 0.0%**，且 **60/60 请求 strict token 相同**；
 旧默认 `c005`（0.88 mem）同速但显存 +3.6%，已降级为对照。
 
-**严格性**：c004（batch=16384）120 条 strict 为 **115/120（5 条失败，17 token）**；**strict-safe s128_m78（batch=8192 / mem 0.78）120/120 PASS**，同批 **显存 -8.0%、E2E -3.3%**。大收益 c004 与全量 strict 仍不可兼得，但 strict-safe 已有可用的低显存点。
+**严格性**：c004（batch=16384）120 条 strict 为 **115/120（5 条失败，17 token）**；**strict-safe s128_m78（batch=8192 / mem 0.78）120/120 PASS**，同批 **显存 -8.0%、E2E -3.3%**；agent_tool 默认配置 **60/60 请求 token 相同**。大收益 c004 与全量 strict 仍不可兼得，但 strict-safe 已有可用的低显存点。
 
 ---
 
@@ -362,6 +362,7 @@ policy: 64 block / 16 seqs / 8192 batch / 0.85 mem / prefix on
 
 - **同样 -38.3% E2E、TTFT -81.1%，但显存与 baseline 完全相同**（0.0%，c005 是 +3.6%）；
 - 说明收益来自 `seqs≥24 + prefix on`，不需要抬 `gpu_memory_utilization`；c005 的显存涨幅是浪费；
+- **strict：60/60 请求 token 完全相同**（per-request，VLLM_BATCH_INVARIANT=1）；
 - 新默认：`autotune/presets.py` 的 `agent_tool_b16s24m85`；c005 保留作对照。
 
 证据：`reports/ai4ai_harness_v0.5_agent_plateau_20261114.md`、`reports/ai4ai_harness_v0.5_agent_b16m85_20261114.md`。
@@ -439,7 +440,7 @@ reports/ai4ai_harness_v0.5_long_context_coverage_20261114.md
 |---|---|---|---|
 | `short_chat_strict_safe_m78` | short_chat | **pass（120/120）** | 显存 -8.0%，E2E -3.3%（同批） |
 | `short_chat_high_gain_c004` | short_chat | partial（115/120） | E2E -17.0%，不可称全量无损 |
-| `agent_tool_b16s24m85` | agent_tool | untested | E2E -38.3%，TTFT -81.1%，显存 0.0% |
+| `agent_tool_b16s24m85` | agent_tool | **pass（60/60）** | E2E -38.3%，TTFT -81.1%，显存 0.0% |
 | `agent_tool_c005` | agent_tool | untested | E2E -38.0%，显存 +3.6%（旧默认，对照） |
 | `long_context_strict_safe_m78` | long_context | untested | 显存 -7.7%，E2E 持平 |
 

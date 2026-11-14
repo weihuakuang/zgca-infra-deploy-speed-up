@@ -150,7 +150,7 @@ AGENT_TOOL_B16S24M85 = Preset(
         kv_offloading_size_gib=0,
         max_model_len=32768,
     ),
-    strict_status="untested",
+    strict_status="pass",
     evidence={
         "throughput_rps": 4.55,
         "ttft_p99_ms": 374.0,
@@ -165,14 +165,17 @@ AGENT_TOOL_B16S24M85 = Preset(
         "delta_e2e_p99_pct": -38.3,
         "delta_vram_pct": 0.0,
         "repeats": 2,
+        "strict_rows": "60/60",
+        "strict_scope": "per-request（greedy，独立请求顺序执行，不含工具等待时序）",
     },
     sources=(
         "reports/ai4ai_harness_v0.5_agent_b16m85_20261114.md",
         "reports/ai4ai_harness_v0.5_agent_plateau_20261114.md",
+        "reports/ai4ai_harness_v0.5_strict_agent_b16s24m85_20261114.json",
     ),
     note=(
-        "agent_tool 新默认：与 c005 同速（E2E -38.3%）但显存不涨（0.0%，c005 是 +3.6%）；"
-        "瓶颈是 seqs/前缀复用，不是 gpu_memory_utilization。"
+        "agent_tool 默认：E2E -38.3%、TTFT -81.1%，显存与 baseline 相同（0.0%，c005 是 +3.6%）；"
+        "60/60 请求 token 完全相同（per-request strict）。"
     ),
 )
 

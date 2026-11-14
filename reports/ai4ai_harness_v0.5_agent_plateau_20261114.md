@@ -70,6 +70,22 @@
 说明 agent_tool 的收益来自 `seqs≥24 + prefix on`（并发与前缀复用），**不需要**把 `gpu_memory_utilization` 抬高；
 c005 的 +3.6% 显存纯属浪费。已作为新的 agent_tool 默认 preset：`agent_tool_b16s24m85`。
 
+### 3.1 strict 校验：60/60 请求 token 完全相同
+
+用 `VLLM_BATCH_INVARIANT=1` 对 `agent_tool_tau_20x3.jsonl` 的 60 条请求做逐 token 比对
+（baseline 64/16/8192/0.85 vs 候选 16/24/8192/0.85，两侧 max_model_len=32768）：
+
+```text
+status: pass
+rows: 60
+text_equal: 60/60
+token mismatches: 0
+```
+
+口径说明：这是 **per-request strict**（每条请求独立顺序执行，greedy）；
+不覆盖“工具等待 + 会话交错”的时序，但足以证明配置本身不改变输出 token。
+证据：`reports/ai4ai_harness_v0.5_strict_agent_b16s24m85_20261114.json`。
+
 ---
 
 ## 4. 结论
