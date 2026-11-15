@@ -26,6 +26,7 @@ openevolve 就是让AI这种智能体自动设计优化的时候可以参考上�
 - [实验：真实 τ-bench 轨迹](docs/exp_20261108_tau_bench.md) —— 真实任务/标注动作/真实观测，TTFT 43.8ms、前缀命中 97.8%
 - [实验：真实 SWE-bench 长上下文](docs/exp_20261109_swe_bench.md) —— 50+10 条真实 issue，8.11 req/s、TTFT 62.7ms
 - [AI for AI Infra Harness v0.5 首轮结果](reports/ai4ai_harness_v0.5_results_20261114.md) —— 自迭代 loop、lesson 生效、延迟 -17.3% / 显存 -8.0% 两个 Pareto 点
+- [Harness v0.5 一页汇报（HTML）](reports/ai4ai_harness_v0.5_summary_20261115.html) —— 组会用汇总（[PDF](reports/ai4ai_harness_v0.5_summary_20261115.pdf) / [文字稿](reports/ai4ai_harness_v0.5_summary_20261115_script.md)）
 - [strict 无损诊断与 batch 边界](reports/ai4ai_harness_v0.5_strict_diagnosis_20261114.md) —— `batch>8192` 即非全量 strict；`8192` 下 120/120 通过
 - [agent_tool 调参平台期](reports/ai4ai_harness_v0.5_agent_plateau_20261114.md) —— 6 个邻近配置 E2E 跨度 0.8%，-38% 收益可复现
 - [跨批次稳定性复核](reports/ai4ai_harness_v0.5_crossbatch_20261114.md) —— 显存 -8.0% 三批可复现；E2E 只在噪声内；否掉一个假收益

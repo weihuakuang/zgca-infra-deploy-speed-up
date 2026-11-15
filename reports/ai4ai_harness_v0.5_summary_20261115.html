@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI for AI Infra Harness v0.5 · 单卡实验结果</title>
+<style>
+  :root{
+    --ink:#171c24; --muted:#65707e; --line:#dde3ea; --head:#153a63;
+    --th:#eef2f7; --accent:#0f766e; --warn:#b45309; --bad:#b91c1c;
+    --okbg:#ecfdf5; --okline:#a7f3d0; --warnbg:#fffbeb; --warnline:#fde68a;
+    --badbg:#fef2f2; --badline:#fecaca; --soft:#f7f9fc;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:#e9edf2; color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    font-size:15px; line-height:1.72;
+  }
+  .page{width:900px; max-width:calc(100% - 32px); margin:24px auto; background:#fff;
+    padding:50px 56px 44px; box-shadow:0 8px 30px rgba(20,30,50,.10)}
+  h1{font-size:29px; line-height:1.25; margin:0 0 8px; letter-spacing:-.3px}
+  .meta{color:var(--muted); font-size:13px; margin:0 0 24px}
+  h2{font-size:19px; color:var(--head); margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line)}
+  h3{font-size:15.5px; margin:18px 0 6px; color:#243447}
+  p{margin:0 0 10px; text-align:justify}
+  .lead{color:#39434f}
+  .note{font-size:12.8px; color:var(--muted); margin:6px 0 0}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.9em; background:#f2f5f9; padding:1px 5px; border-radius:4px}
+  table{border-collapse:collapse; width:100%; margin:10px 0; font-size:13.2px}
+  th,td{border:1px solid var(--line); padding:7px 9px; vertical-align:top}
+  th{background:var(--th); font-weight:700; text-align:center; white-space:nowrap}
+  td.n{text-align:center; font-variant-numeric:tabular-nums; white-space:nowrap}
+  tr:nth-child(even) td{background:#fcfdff}
+  .cards{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:16px 0 6px}
+  .card{border:1px solid var(--line); border-radius:10px; padding:14px 15px; background:var(--soft)}
+  .card.ok{background:var(--okbg); border-color:var(--okline)}
+  .card.warn{background:var(--warnbg); border-color:var(--warnline)}
+  .card .k{font-size:12px; color:var(--muted); letter-spacing:.4px; text-transform:uppercase}
+  .card .v{font-size:25px; font-weight:750; margin:4px 0 2px; font-variant-numeric:tabular-nums}
+  .card .s{font-size:12.4px; color:#44505e}
+  .badge{display:inline-block; font-size:11.8px; font-weight:700; padding:1px 7px; border-radius:999px; border:1px solid}
+  .b-pass{color:#065f46; background:#d1fae5; border-color:#6ee7b7}
+  .b-partial{color:#92400e; background:#fef3c7; border-color:#fcd34d}
+  .b-fail{color:#991b1b; background:#fee2e2; border-color:#fca5a5}
+  .b-neutral{color:#334155; background:#e2e8f0; border-color:#cbd5e1}
+  .bars{margin:12px 0 6px}
+  .bar-row{display:grid; grid-template-columns:150px 1fr 96px; align-items:center; gap:10px; margin:7px 0}
+  .bar-name{font-size:12.8px; color:#3b4654}
+  .bar-track{background:#eef2f7; border-radius:6px; height:17px; overflow:hidden}
+  .bar{height:100%; border-radius:6px; background:#94a3b8}
+  .bar.base{background:#94a3b8}
+  .bar.ok{background:#10b981}
+  .bar.partial{background:#f59e0b}
+  .bar.bad{background:#ef4444}
+  .bar-val{font-size:12.6px; text-align:right; font-variant-numeric:tabular-nums; color:#334155}
+  .callout{border-left:4px solid var(--accent); background:#f0fdfa; padding:10px 14px; margin:12px 0; font-size:13.8px}
+  .callout.warn{border-color:#f59e0b; background:#fffbeb}
+  .callout.red{border-color:#ef4444; background:#fef2f2}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:10px 0}
+  .box{border:1px solid var(--line); border-radius:10px; padding:12px 14px; background:#fff}
+  .box h4{margin:0 0 6px; font-size:14px}
+  ul{margin:6px 0 10px; padding-left:20px}
+  li{margin:4px 0}
+  .flow{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:12px 0}
+  .step{border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 10px; font-size:12.6px}
+  .step b{color:var(--head)}
+  .arrow{color:#94a3b8; font-size:13px}
+  .foot{font-size:12.4px; color:var(--muted); margin-top:30px; border-top:1px solid var(--line); padding-top:12px}
+  .foot ul{padding-left:18px}
+  .pb{break-before:page; page-break-before:always}
+  @media print{
+    body{background:#fff; font-size:10pt; line-height:1.55}
+    .page{width:auto; max-width:none; margin:0; padding:0; box-shadow:none}
+    h1{font-size:19pt}
+    h2{font-size:12.5pt; margin:13pt 0 4pt}
+    h3{font-size:10.5pt}
+    p{margin:0 0 4pt}
+    table{font-size:8.4pt; margin:4pt 0; break-inside:avoid}
+    th,td{padding:2.8pt 4pt}
+    .card .v{font-size:16pt}
+    .callout{font-size:8.8pt; padding:5pt 8pt}
+    @page{size:A4; margin:14mm 15mm}
+  }
+  @media (max-width:720px){
+    .page{padding:28px 20px}
+    .cards,.grid2{grid-template-columns:1fr}
+    .bar-row{grid-template-columns:110px 1fr 80px}
+    table{display:block; overflow-x:auto; white-space:nowrap}
+  }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <h1>AI for AI Infra Harness v0.5</h1>
+  <div class="meta">2026-11-15 · 单卡 A100-SXM4-80G（54153 GPU1）· Qwen3-8B · vLLM 0.30.0+cu129 · 所有 Δ 均为同批 baseline 对照</div>
+
+  <p class="lead">
+    这一轮把“自迭代调参 harness”从能跑通，推进到<strong>有三个可复核的结论</strong>：
+    agent_tool 上拿到 <strong>-38.3% E2E、-81.1% TTFT、显存零增长的严格无损配置</strong>；
+    short_chat 上拿到 <strong>120/120 strict 通过、显存 -8.0%</strong> 的 strict-safe 点；
+    以及一个明确的口径边界——<strong>-17% 的大收益配置与“全量 strict”不可兼得</strong>。
+  </p>
+
+  <div class="cards">
+    <div class="card ok">
+      <div class="k">agent_tool</div>
+      <div class="v">-38.3%</div>
+      <div class="s">E2E p99，TTFT -81.1%，显存 0.0%<br><span class="badge b-pass">strict 60/60</span></div>
+    </div>
+    <div class="card ok">
+      <div class="k">short_chat · strict-safe</div>
+      <div class="v">-8.0%</div>
+      <div class="s">显存，E2E 不退化（三批）<br><span class="badge b-pass">strict 120/120</span></div>
+    </div>
+    <div class="card warn">
+      <div class="k">short_chat · 大收益</div>
+      <div class="v">-17.0%</div>
+      <div class="s">E2E p99，但 token 不一致<br><span class="badge b-partial">strict 115/120</span></div>
+    </div>
+  </div>
+  <p class="note">验证机：54153 · NVIDIA A100-SXM4-80GB ×2，只用 GPU1；采样 greedy；基线噪声底 short_chat E2E 1σ ≈ 50 ms（CV 0.83%）。</p>
+
+  <h2>一、agent_tool：A100 单卡上的主收益</h2>
+
+  <p>负载是 tau-bench 风格的 20 条会话链 × 3 轮，session 模式，并发 20，轮间有 2/4/8 秒工具等待。关键改动只有两处：把 <code>max_num_seqs</code> 从 16 提到 24，让多轮会话能同时驻留；其余靠 prefix caching 命中（99.3%）。</p>
+
+  <table>
+    <tr><th>候选（同批）</th><th>配置 block/seqs/batch/mem</th><th>吞吐 rps</th><th>TTFT p99</th><th>E2E p99</th><th>显存</th><th>相对 base</th></tr>
+    <tr><td>base</td><td class="n">64 / 16 / 8192 / 0.85</td><td class="n">4.16</td><td class="n">1976.1 ms</td><td class="n">3404.9 ms</td><td class="n">68.09 GB</td><td class="n">baseline</td></tr>
+    <tr><td><strong>新默认</strong></td><td class="n"><strong>16 / 24 / 8192 / 0.85</strong></td><td class="n"><strong>4.55</strong></td><td class="n"><strong>374.0 ms</strong></td><td class="n"><strong>2099.6 ms</strong></td><td class="n"><strong>68.09 GB</strong></td><td class="n"><strong>-38.3% E2E</strong></td></tr>
+    <tr><td>旧默认 c005</td><td class="n">64 / 24 / 8192 / 0.88</td><td class="n">4.54</td><td class="n">400.9 ms</td><td class="n">2113.3 ms</td><td class="n">70.55 GB</td><td class="n">-37.9% E2E（显存 +3.6%）</td></tr>
+  </table>
+
+  <div class="bars">
+    <div class="bar-row"><div class="bar-name">E2E p99 · base</div><div class="bar-track"><div class="bar base" style="width:100%"></div></div><div class="bar-val">3404.9 ms</div></div>
+    <div class="bar-row"><div class="bar-name">E2E p99 · 新默认</div><div class="bar-track"><div class="bar ok" style="width:61.7%"></div></div><div class="bar-val">2099.6 ms</div></div>
+    <div class="bar-row"><div class="bar-name">E2E p99 · c005</div><div class="bar-track"><div class="bar partial" style="width:62.1%"></div></div><div class="bar-val">2113.3 ms</div></div>
+    <div class="bar-row"><div class="bar-name">TTFT p99 · base</div><div class="bar-track"><div class="bar base" style="width:100%"></div></div><div class="bar-val">1976.1 ms</div></div>
+    <div class="bar-row"><div class="bar-name">TTFT p99 · 新默认</div><div class="bar-track"><div class="bar ok" style="width:18.9%"></div></div><div class="bar-val">374.0 ms</div></div>
+  </div>
+
+  <div class="callout">
+    <strong>为什么不是“堆显存”：</strong>c005 把 <code>gpu_memory_utilization</code> 抬到 0.88，只换来同一水平的速度，却多占 2.5 GB。
+    去掉这个抬升后速度不变、显存回到 baseline 水平——说明收益来自<strong>并发驻留 + 前缀复用</strong>，不是 KV 容量。
+  </div>
+
+  <h3>平台期：不是 knife-edge 调参</h3>
+  <p>在同批 base 上扫 6 个邻近配置（block 16/32/64、seqs 24/32、batch 8192/16384、mem 0.85/0.88/0.90），E2E 全部落在 <strong>2098–2114 ms（跨度 0.8%）</strong>，TTFT 全部 374–397 ms。拐点在 <code>seqs≥24</code>：从 3.4 s 直接掉到 2.1 s，之后继续调参不再改善。</p>
+
+  <h3>严格性</h3>
+  <p>两侧都开 <code>VLLM_BATCH_INVARIANT=1</code>，对 60 条请求逐 token 比对：<span class="badge b-pass">pass 60/60，0 token 差异</span>。口径是 <strong>per-request strict</strong>（每条请求独立顺序执行，greedy），不覆盖“工具等待 + 会话交错”的时序。</p>
+
+  <p class="note">端到端复跑时，harness 的 proposer 在没有人工 preset 的情况下也找到了 <strong>-38.7%</strong> 的 c001（16/24/8192/0.88），与人工 preset 属同一平台期——说明收益不依赖写死参数。</p>
+
+  <h2 class="pb">二、short_chat：strict 边界与三段结果</h2>
+
+  <p>short_chat 是 120 条 ShareGPT，closed-loop 并发 64，<code>max_model_len=8192</code>。这里最贵的教训是：<strong>严格性完全由 <code>max_num_batched_tokens</code> 决定</strong>。</p>
+
+  <table>
+    <tr><th>batch</th><th>seqs / block</th><th>结果</th><th>失败行（120 行编号）</th><th>差异 token</th></tr>
+    <tr><td class="n">8192</td><td class="n">128 / 16</td><td><span class="badge b-pass">PASS 120/120</span></td><td class="n">—</td><td class="n">0</td></tr>
+    <tr><td class="n">9216</td><td class="n">128 / 16</td><td><span class="badge b-fail">FAIL</span></td><td class="n">6, 33, 54（3/5）</td><td class="n">8</td></tr>
+    <tr><td class="n">12288</td><td class="n">128 / 16</td><td><span class="badge b-fail">FAIL</span></td><td class="n">33, 54（2/5）</td><td class="n">2</td></tr>
+    <tr><td class="n">16384</td><td class="n">128 / 16 或 64</td><td><span class="badge b-fail">FAIL 115/120</span></td><td class="n">6, 27, 33, 54, 99（5/5）</td><td class="n">17</td></tr>
+  </table>
+
+  <p class="note">
+    控制实验 baseline-vs-baseline 5/5 PASS，排除 runner 噪声；block 16 与 64 在 batch=16384 下失败签名逐 token 相同；
+    c004 在 <code>mem=0.85</code> 下补跑 120 条，仍是 115/120、17 token，与 mem=0.70 逐行一致 → 显存参数不是原因。
+    结论：<strong>&gt;8192 就不再是“全量 strict”，且失败集合随 batch 大小变化</strong>。
+  </p>
+
+  <h3>strict-safe 点：16 / 128 / 8192 / 0.78</h3>
+  <table>
+    <tr><th>候选</th><th>吞吐 rps</th><th>E2E p99</th><th>显存</th><th>strict</th></tr>
+    <tr><td>base 16 / 64 / 8192 / 0.85</td><td class="n">12.83</td><td class="n">6126.8 ms</td><td class="n">68.95 GB</td><td class="n">—</td></tr>
+    <tr><td><strong>m78 16 / 128 / 8192 / 0.78</strong></td><td class="n"><strong>13.02</strong></td><td class="n"><strong>5924.9 ms</strong></td><td class="n"><strong>63.42 GB</strong></td><td class="n"><span class="badge b-pass">120/120</span></td></tr>
+  </table>
+
+  <p>三次重复稳定（E2E CV 0.65%）。跨三批复核后，正确口径是：</p>
+
+  <table>
+    <tr><th>批次</th><th>ΔE2E</th><th>Δ显存</th></tr>
+    <tr><td>前 120 条（repeat 批）</td><td class="n">-3.3%</td><td class="n"><strong>-8.0%</strong></td></tr>
+    <tr><td>前 120 条（复核批）</td><td class="n">-0.6%</td><td class="n"><strong>-8.0%</strong></td></tr>
+    <tr><td>第 121–240 条</td><td class="n">+0.1%</td><td class="n"><strong>-8.0%</strong></td></tr>
+  </table>
+
+  <div class="callout warn">
+    <strong>口径修正：</strong>m78 是“<strong>同性能、少 8% 显存</strong>”，不是“E2E 加速”。显存收益三批完全可复现（±0.03 GB）；
+    E2E 的 -3.3%/-0.6%/+0.1% 全在噪声内（1σ ≈ 50 ms）。所有 Δ 必须同批对照，不能跨批次比较。
+  </div>
+
+  <h3>大收益点：64 / 128 / 16384 / 0.85</h3>
+  <p>E2E <strong>4974.5 ms（-17.0%）</strong>，但 strict 只有 <strong>115/120（17/960 token）</strong>。
+  收益与失败同源于 <code>batch=16384</code>，因此<strong>不能同时宣称“大收益 + 全量无损”</strong>，只能标“非全量 strict”。</p>
+
+  <h2>三、long_context：跨负载验证</h2>
+  <p>SWE-bench Verified 长 issue，10 条，closed-loop 并发 10，32K 上下文。目的不是找加速，而是验证 strict-safe 配置在长输入下不退化。</p>
+
+  <table>
+    <tr><th>候选</th><th>吞吐 rps</th><th>E2E p99</th><th>显存</th><th>Δ</th></tr>
+    <tr><td>base 16 / 64 / 8192 / 0.85</td><td class="n">2.38</td><td class="n">4190.7 ms</td><td class="n">68.43 GB</td><td class="n">—</td></tr>
+    <tr><td><strong>m78 16 / 128 / 8192 / 0.78</strong></td><td class="n">2.38</td><td class="n">4187.9 ms</td><td class="n"><strong>63.19 GB</strong></td><td class="n">显存 <strong>-7.7%</strong>，E2E 持平</td></tr>
+    <tr><td>64 / 24 / 8192 / 0.88（agent 形状）</td><td class="n">2.40</td><td class="n">4163.8 ms</td><td class="n">71.47 GB</td><td class="n">E2E -0.6%，显存 +4.4%</td></tr>
+  </table>
+
+  <p>m78 的显存收益来自 KV pool 上限（<code>gpu_memory_utilization</code>），与输入长度无关，所以 short_chat 的 -8.0% 与 long_context 的 -7.7% 互相印证。
+  agent_tool 的最优形状在长上下文上<strong>没有收益</strong>——无共享前缀时，高并发只多占显存。strict 10/10 通过。</p>
+
+  <h2>四、负结果与“打假”</h2>
+
+  <div class="grid2">
+    <div class="box">
+      <h4>TTL pinning：负收益 <span class="badge b-fail">-25~29% 吞吐</span></h4>
+      <p style="font-size:13.2px">实现了 <code>--scheduler-cls</code> 子类，把结束请求的 KV 延迟归还。agent_tool 上：base 4.14 rps / 3413 ms → TTL 8s/512：3.12 / 6359 ms；TTL 3s/128：2.94 / 6333 ms。</p>
+      <p class="note">原因：前缀命中已 99.3%，pin 只是压缩可用 block，导致排队。方向冻结，原型不默认启用。</p>
+    </div>
+    <div class="box">
+      <h4>CPU offload：不构成 Pareto <span class="badge b-partial">≈ +1% 延迟</span></h4>
+      <p style="font-size:13.2px">c005 上 offload 8/16 GiB 只降 ~0.8 GB 显存，E2E 略升；把 prefix 关掉则 TTFT +114%、E2E +25%。</p>
+      <p class="note">说明 agent_tool 的收益主要来自前缀复用，不是 KV 容量搬运。</p>
+    </div>
+    <div class="box">
+      <h4>假收益：s96/mem0.78 <span class="badge b-fail">已否掉</span></h4>
+      <p style="font-size:13.2px">在 121–240 切片上 E2E -2.5%，换回前 120 条 n=3 后变成 <strong>+0.2%</strong>。</p>
+      <p class="note">教训：单批 Δ&lt;3% 必须换切片或 ≥3 次重复，否则会把噪声写进报告。</p>
+    </div>
+    <div class="box">
+      <h4>batch 中间点：不存在 <span class="badge b-neutral">不可行</span></h4>
+      <p style="font-size:13.2px">9216 / 12288 都非全量 strict，且失败集合还随 batch 变（3/5、2/5、5/5）。</p>
+      <p class="note">想同时要 -17% 与 full strict，需要改数值路径，不是调参能解决。</p>
+    </div>
+  </div>
+
+  <h2>五、Harness 本体</h2>
+
+  <div class="flow">
+    <div class="step"><b>propose</b> 锚点 / 变异 / diverse</div><span class="arrow">→</span>
+    <div class="step"><b>space</b> 约束 + KV 预算</div><span class="arrow">→</span>
+    <div class="step"><b>surrogate</b> 排序</div><span class="arrow">→</span>
+    <div class="step"><b>run</b> 真机同批对照</div><span class="arrow">→</span>
+    <div class="step"><b>lossless / strict</b> 门禁</div><span class="arrow">→</span>
+    <div class="step"><b>report</b> + 记忆库</div>
+  </div>
+
+  <ul>
+    <li><strong>22 个模块</strong>：loop（自迭代、batch/round 证据隔离）、meta（lesson 提炼）、orchestrator、analyze/watch、runtime_guard（只读区校验）、workloads（三负载画像）。</li>
+    <li><strong>presets</strong>：把已验证配置固化为代码，每条绑定指标 + strict 状态 + 证据路径；CLI 支持 <code>autotune presets</code> 与 <code>run --preset</code>。</li>
+    <li><strong>报告修复</strong>：preset 候选被误判为非 baseline（Δ=n/a）；RunRecord 一律写 short_chat 导致 agent/long_context 找不到 baseline anchor。</li>
+    <li><strong>测试</strong>：<code>python3 -m unittest discover -s autotune/tests -t .</code> → <strong>328 tests OK</strong>。</li>
+  </ul>
+
+  <table>
+    <tr><th>preset</th><th>workload</th><th>strict</th><th>结论</th></tr>
+    <tr><td><code>agent_tool_b16s24m85</code></td><td>agent_tool</td><td><span class="badge b-pass">60/60</span></td><td>E2E -38.3%、TTFT -81.1%、显存 0.0%</td></tr>
+    <tr><td><code>short_chat_strict_safe_m78</code></td><td>short_chat</td><td><span class="badge b-pass">120/120</span></td><td>显存 -8.0%、E2E 不退化</td></tr>
+    <tr><td><code>long_context_strict_safe_m78</code></td><td>long_context</td><td><span class="badge b-pass">10/10</span></td><td>显存 -7.7%、E2E 持平</td></tr>
+    <tr><td><code>short_chat_high_gain_c004</code></td><td>short_chat</td><td><span class="badge b-partial">115/120</span></td><td>E2E -17.0%（非全量 strict）</td></tr>
+    <tr><td><code>agent_tool_c005</code></td><td>agent_tool</td><td><span class="badge b-neutral">untested</span></td><td>旧默认，显存 +3.6%，保留对照</td></tr>
+  </table>
+
+  <h2>六、限制（必须一起讲）</h2>
+  <ul>
+    <li><strong>只做了单卡</strong>：双卡 / PD / TP 全部未执行。PD 需要 <code>nixl</code>（当前 <code>is_nixl_available()=False</code>），且需要 GPU 资源协调。</li>
+    <li><strong>agent_tool strict 是 per-request</strong>：不覆盖工具等待与会话交错时序；会话级 strict 需要改 runner。</li>
+    <li><strong>long_context 只有 10 条</strong>：只用于“不退化”判定，不能给 p99 置信区间，也不能宣称加速。</li>
+    <li><strong>short_chat strict-safe 没有加速</strong>：batch&gt;8192 就破 strict；-17% 与 full strict 目前互斥。</li>
+    <li><strong>样本规模</strong>：agent_tool 主结论 2 次重复 + 60 条 strict；建议补多 seed 复核。</li>
+  </ul>
+
+  <h2>七、下一步</h2>
+  <ul>
+    <li>对 <code>agent_tool_b16s24m85</code> 做多 seed / 更长会话链复核（等 GPU 释放）。</li>
+    <li>会话级 strict：把“工具等待 + 会话交错”纳入 token 比对。</li>
+    <li>在严格性允许的范围内继续找 short_chat 的加速点（调度层，而不是 batch 数值路径）。</li>
+    <li>双卡 / PD 在资源与 <code>nixl</code> 就绪后再开。</li>
+  </ul>
+
+  <div class="foot">
+    <strong>证据索引</strong>
+    <ul>
+      <li><code>reports/ai4ai_harness_v0.5_results_20261114.md</code> — 汇总（本页数字的出处）</li>
+      <li><code>reports/ai4ai_harness_v0.5_strict_diagnosis_20261114.md</code> — strict 边界与 2×2 隔离</li>
+      <li><code>reports/ai4ai_harness_v0.5_agent_plateau_20261114.md</code>、<code>..._agent_b16m85_20261114.md</code> — agent_tool 平台期与零显存点</li>
+      <li><code>reports/ai4ai_harness_v0.5_crossbatch_20261114.md</code> — 跨批次复核（显存可复现、E2E 噪声）</li>
+      <li><code>reports/ai4ai_harness_v0.5_long_context_coverage_20261114.md</code> — 长上下文覆盖</li>
+      <li>strict 原始证据：<code>..._strict_lossless_safe120_m78_*.json</code>、<code>..._strict_agent_b16s24m85_*.json</code>、<code>..._strict_long_context_m78_*.json</code>、<code>..._strict_c004_m85_*.json</code></li>
+      <li>代码：<code>autotune/presets.py</code>（推荐配置）、<code>autotune/strict_lossless.py</code>（strict runner）</li>
+    </ul>
+    <p class="note">本页所有 Δ 均为同批 baseline 对照；涉及 strict 的结论使用 <code>VLLM_BATCH_INVARIANT=1</code> 逐 token 比对。生成日期 2026-11-15。</p>
+  </div>
+
+</main>
+</body>
+</html>
