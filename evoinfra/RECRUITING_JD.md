@@ -41,15 +41,16 @@
 
 ---
 
-## 岗位 #3：小模型后训练实习生（SFT / OPD / RL 方向，P0 · 1 人）
+## 岗位 #3：IWM 决策模型后训练实习生（Critic / SFT / OPD / RL 方向，P0 · 1 人）
 
 **你将负责**：
 1. 维护 GPU 集群上隔离、可复现的小模型后训练管线（`Qwen3.5-4B / 9B` 及 `14B` 对照），覆盖 **`peft / trl / verl / ms-swift`**；
-2. 深度参与核心算法论文 **`Training Infra World Models`**：
-   - **Stage 1 Cold-Start SFT**：融合开源引擎 PR、Roofline 物理题与真机优胜轨迹训练初代 IWM LoRA；
-   - **Stage 2a On-Policy Distillation (OPD)**：设计并落地在线同策略蒸馏管线，将前沿教师与真机归因信号蒸馏进 4B/9B 学生；
-   - **Stage 2b Hardware-Grounded RL**：落地离线 DPO（0-GPU Critic 强剪枝）与夜间在线 GRPO（多目标硬件 Reward）自进化；
-3. 完成规模律（4B vs 9B）、多代进化曲线（Gen 0→3）与跨大模型/跨架构零样本迁移消融实验。
+2. 深度参与核心算法论文 **`Training Infra World Models`（把 4B/9B 改造成双头 Infra Decision Model）**：
+   - **Dual-Head Critic 预训练**：在 `Qwen3.5-4B/9B` 骨干上挂载校准 Value & Risk Critic Head，利用全量正/负真机轨迹（含 OOM / strict fail）回归 `[ΔE2E%, ΔTTFT%, ΔVRAM%, P(OOM), P(strict_pass)]`，实现 <50ms 批量预筛 16–64 个候选；
+   - **Stage 1 Cold-Start Policy SFT**：基于紧致 **Typed Action DSL**（配合 vLLM `guided_json` 受限解码），融合开源引擎 PR、Roofline 物理题与真机优胜轨迹训练初代 IWM LoRA；
+   - **Stage 2a Action-DSL On-Policy Distillation (OPD)**：在学生真实 on-policy 状态上针对 Action DSL 分布做前沿教师 + 真机归因在线蒸馏；
+   - **Stage 2b Hardware-Grounded RL & 成本感知路由**：落地离线 DPO + 夜间在线 GRPO 与 `direct_apply / codex / agy / reject` 自适应路由自进化；
+3. 完成 **Chat-Mode vs Constrained-DSL vs Dual-Head Decision Model**、规模律（4B vs 9B）、Critic ECE 校准及跨大模型/跨架构零样本迁移消融实验。
 
 **我们希望你**：
 - 熟悉 PyTorch 与 HuggingFace 生态，**有实际跑过 LoRA SFT / DPO / GRPO / PPO 或模型蒸馏的炼丹实战经验**；
