@@ -1,0 +1,30 @@
+"""Small-model Infra-LoRA adapters (Hook 1: steer, Hook 2: critique, Hook 3: distill)."""
+from __future__ import annotations
+
+from evoinfra.adapters.fake import FakeSLMAdapter
+from evoinfra.adapters.heuristic import HeuristicInfraAdapter
+from evoinfra.adapters.null import NullInfraAdapter
+from evoinfra.adapters.slm_http import SLMHttpAdapter
+from evoinfra.config import SmallModelConfig
+from evoinfra.contracts import InfraAdapterProtocol
+
+
+def make_infra_adapter(cfg: SmallModelConfig) -> InfraAdapterProtocol:
+    if cfg.backend == "slm_http":
+        return SLMHttpAdapter(cfg)
+    if cfg.backend == "heuristic":
+        return HeuristicInfraAdapter(cfg)
+    if cfg.backend == "null":
+        return NullInfraAdapter(cfg)
+    if cfg.backend == "fake":
+        return FakeSLMAdapter(cfg)
+    raise ValueError(f"Unsupported small_model backend: {cfg.backend!r}")
+
+
+__all__ = [
+    "SLMHttpAdapter",
+    "HeuristicInfraAdapter",
+    "NullInfraAdapter",
+    "FakeSLMAdapter",
+    "make_infra_adapter",
+]

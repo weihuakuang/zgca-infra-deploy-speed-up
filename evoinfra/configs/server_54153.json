@@ -1,0 +1,30 @@
+{
+  "name": "server_54153",
+  "ssh_host": "115.190.90.101",
+  "ssh_port": 54153,
+  "ssh_user": "root",
+  "ssh_key": "",
+  "remote_root": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench",
+  "remote_code_dir": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/code",
+  "remote_vllm_bin": "/vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin",
+  "remote_vllm_py": "/vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin/python",
+  "remote_env_script": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/code/bench/scripts/env_54153.sh",
+  "slm_gpu": 0,
+  "slm_port": 8020,
+  "slm_local_forward_port": 18020,
+  "slm_model_path": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/models/Qwen3.5-4B",
+  "verifier_gpu": 1,
+  "verifier_port": 8011,
+  "target_model_path": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/models/Qwen3-8B-ms",
+  "available_target_models": {
+    "qwen3_8b": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/models/Qwen3-8B-ms",
+    "llama31_8b": "/vepfs-mlp2/xts001/400119/models/Llama-3.1-8B-Instruct",
+    "qwen36_35b_a3b_moe": "/vepfs-mlp2/xts001/400119/autofigure_repro/models/qwen3.6-35b-a3b",
+    "qwen25_7b_fallback_slm": "/vepfs-mlp2/xts001/400119/models/Qwen2.5-7B-Instruct"
+  },
+  "notes": [
+    "2x NVIDIA A100-SXM4-80GB (NV12). Root overlay '/' is 30G (~3.1G free); ALL models/caches/checkpoints/venvs MUST stay on /vepfs-mlp2.",
+    "GPU0 (:8020) serves local Qwen3.5-4B/9B (+ LoRA) and off-peak SFT/RL training; forwarded locally to 127.0.0.1:18020.",
+    "GPU1 (:8011) is strictly isolated for target vLLM + bench/ verification to avoid timing jitter."
+  ]
+}

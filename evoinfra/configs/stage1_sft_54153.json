@@ -1,0 +1,118 @@
+{
+  "run_name": "stage1_sft_gen0_54153",
+  "stage": "sft",
+  "output_dir": "evoinfra/runs/stage1_sft_gen0_54153",
+  "task": {
+    "task_id": "agent_tool_param_s1",
+    "workload": "agent_tool",
+    "artifact_kind": "param_s1",
+    "primary_metric": "e2e_p99",
+    "primary_direction": "min",
+    "secondary_metrics": {
+      "ttft_p99": "min",
+      "throughput_rps": "max",
+      "vram_peak_gb": "min"
+    },
+    "require_strict_lossless": true,
+    "allowed_knobs": [
+      "block_size",
+      "max_num_seqs",
+      "max_num_batched_tokens",
+      "gpu_memory_utilization",
+      "enable_prefix_caching",
+      "kv_offloading_size_gib"
+    ],
+    "baseline_metrics": {
+      "throughput_rps": 4.16,
+      "ttft_p99": 1976.0,
+      "e2e_p99": 3405.0,
+      "vram_peak_gb": 68.1,
+      "prefix_hit_rate": 0.993
+    },
+    "baseline_payload": {
+      "block_size": 64,
+      "max_num_seqs": 16,
+      "max_num_batched_tokens": 8192,
+      "gpu_memory_utilization": 0.85,
+      "enable_prefix_caching": true,
+      "kv_offloading_size_gib": 0.0,
+      "max_model_len": 32768,
+      "scheduling_policy": "fcfs",
+      "kv_cache_dtype": "auto"
+    },
+    "description": "Stage 1 SFT (Gen 0): Cold-start LoRA SFT Qwen3.5-4B/9B served via --enable-lora on 54153 GPU0, verified on GPU1."
+  },
+  "hardware": {
+    "machine_id": "54153_2xA100",
+    "gpu_model": "A100-SXM4-80GB",
+    "gpu_count": 1,
+    "vram_gb_per_gpu": 80.0,
+    "interconnect": "NVLink (NV12)",
+    "pcie_bw_gbps": 32.0,
+    "engine": "vllm",
+    "engine_version": "0.30.0+cu129",
+    "model_name": "Qwen3-8B",
+    "model_weights_gib": 16.4,
+    "kv_bytes_per_token": 147456
+  },
+  "server": {
+    "name": "server_54153",
+    "ssh_host": "115.190.90.101",
+    "ssh_port": 54153,
+    "ssh_user": "root",
+    "remote_root": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench",
+    "remote_code_dir": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/code",
+    "remote_vllm_bin": "/vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin",
+    "remote_vllm_py": "/vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin/python",
+    "remote_env_script": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/code/bench/scripts/env_54153.sh",
+    "slm_gpu": 0,
+    "slm_port": 8020,
+    "slm_local_forward_port": 18020,
+    "slm_model_path": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/models/Qwen3.5-4B",
+    "verifier_gpu": 1,
+    "verifier_port": 8011,
+    "target_model_path": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/models/Qwen3-8B-ms"
+  },
+  "small_model": {
+    "backend": "slm_http",
+    "model": "infralora-sft-gen0",
+    "base_url": "http://127.0.0.1:18020/v1",
+    "generation": 0,
+    "lora_path": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/checkpoints/qwen3.5_infralora_sft_gen0",
+    "temperature": 0.15,
+    "max_tokens": 1024,
+    "timeout_s": 90.0,
+    "enable_steer": true,
+    "enable_critique": true,
+    "enable_distill": true,
+    "critique_min_win_prob": 0.45
+  },
+  "large_executor": {
+    "backend": "codex",
+    "model": "auto",
+    "sandbox": "read-only",
+    "effort": "medium",
+    "timeout_s": 300.0,
+    "workdir": "."
+  },
+  "verifier": {
+    "backend": "remote_ssh",
+    "gpu": 1,
+    "port": 8011,
+    "run_strict_lossless": true,
+    "ssh_timeout_s": 900.0
+  },
+  "loop": {
+    "rounds": 6,
+    "candidates_per_round": 2,
+    "max_critique_revisions": 2,
+    "archive_strategy": "hero",
+    "seed": 42,
+    "max_wall_minutes": 240.0,
+    "max_gpu_minutes": 240.0,
+    "max_usd": 20.0,
+    "patience_rounds": 3,
+    "include_memory_in_state": true,
+    "deduplicate_candidates": true
+  }
+}

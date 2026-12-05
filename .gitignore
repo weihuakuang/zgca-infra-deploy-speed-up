@@ -14,3 +14,6 @@ results/**/tmp/
 # autotune 运行期产物（证据按需提交）
 autotune/runs/
 configs/engine/mvp_*.json
+
+# evoinfra 运行期产物（SQLite / 临时 demo_repo）
+evoinfra/runs/
