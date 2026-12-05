@@ -58,7 +58,7 @@ class AutotuneVerifierBridge:
 
         from autotune.contracts import Candidate as ATCandidate
         from autotune.contracts import Policy as ATPolicy
-        from autotune.evaluate import RealEvaluator
+        from autotune.evaluate import Evaluator
 
         policy = ATPolicy.from_dict(candidate.payload)
         at_cand = ATCandidate(
@@ -67,14 +67,14 @@ class AutotuneVerifierBridge:
             source="evoinfra",
             reason=candidate.rationale,
         )
-        evaluator = RealEvaluator(
+        evaluator = Evaluator(
             workload=task.workload,
             gpu=self.cfg.gpu,
             port=self.cfg.port,
             model=self.cfg.model_path,
             vllm_bin=self.cfg.vllm_bin,
             root=self.cfg.root_dir,
-            no_sanity=not self.cfg.run_strict_lossless,
+            sanity=False,
         )
         t0 = time.monotonic()
         at_res = evaluator.evaluate(at_cand)

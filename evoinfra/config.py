@@ -26,6 +26,7 @@ class SmallModelConfig:
     enable_critique: bool = True
     enable_distill: bool = True
     critique_min_win_prob: float = 0.35
+    disable_thinking: bool = True
 
 
 @dataclass

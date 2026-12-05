@@ -1,0 +1,115 @@
+{
+  "run_name": "case2_s2_patch_54153",
+  "stage": "training_free",
+  "output_dir": "evoinfra/runs/case2_s2_patch_54153",
+  "task": {
+    "task_id": "agent_tool_patch_s2",
+    "workload": "agent_tool",
+    "artifact_kind": "patch_s2",
+    "primary_metric": "e2e_p99",
+    "primary_direction": "min",
+    "secondary_metrics": {
+      "ttft_p99": "min",
+      "throughput_rps": "max",
+      "vram_peak_gb": "min"
+    },
+    "require_strict_lossless": true,
+    "whitelist_paths": [
+      "evoinfra/s2_targets/vllm_agent_scheduler_policy.py"
+    ],
+    "allowed_knobs": [],
+    "baseline_metrics": {
+      "throughput_rps": 4.16,
+      "ttft_p99": 1976.0,
+      "e2e_p99": 3405.0,
+      "vram_peak_gb": 68.1,
+      "prefix_hit_rate": 0.993
+    },
+    "baseline_payload": {
+      "summary": "Baseline conservative vllm_agent_scheduler_policy.py (TARGET_SESSION_SLOTS=16, BLOCK_SIZE=64, VRAM_UTIL=0.85)",
+      "files": {
+        "evoinfra/s2_targets/vllm_agent_scheduler_policy.py": "\"\"\"Evolvable S2 Middleware Policy for vLLM 0.30.0 Multi-Turn Agent Workloads.\"\"\"\nfrom __future__ import annotations\n\nfrom typing import Any, Dict\n\nTARGET_SESSION_SLOTS = 16\nBLOCK_SIZE = 64\nBATCHED_TOKEN_CAP = 8192\nVRAM_UTIL = 0.85\nENABLE_PREFIX_CACHING = True\nSTRICT_MAX_BATCHED_TOKENS = 8192\n\n\ndef should_enable_offload(\n    tool_wait_s: float,\n    kv_gib: float,\n    pcie_bw_gbps: float,\n    prefix_hit_rate: float,\n) -> float:\n    del tool_wait_s, kv_gib, pcie_bw_gbps, prefix_hit_rate\n    return 0.0\n\n\ndef build_runtime_policy(\n    workload_stats: Dict[str, Any],\n    hw_profile: Dict[str, Any],\n) -> Dict[str, Any]:\n    active_sessions = int(workload_stats.get(\"concurrency\", 20))\n    prefix_hit_rate = float(workload_stats.get(\"prefix_hit_rate\", 0.99))\n    avg_tool_wait_s = float(workload_stats.get(\"avg_tool_wait_s\", 4.0))\n    require_strict = bool(workload_stats.get(\"require_strict_lossless\", True))\n    max_model_len = int(workload_stats.get(\"max_model_len\", 32768))\n    pcie_bw = float(hw_profile.get(\"pcie_bw_gbps\", 32.0))\n\n    del active_sessions\n    max_num_seqs = int(TARGET_SESSION_SLOTS)\n    batched_tokens = int(BATCHED_TOKEN_CAP)\n    if require_strict:\n        batched_tokens = min(batched_tokens, STRICT_MAX_BATCHED_TOKENS)\n\n    offload_gib = should_enable_offload(\n        tool_wait_s=avg_tool_wait_s,\n        kv_gib=1.8,\n        pcie_bw_gbps=pcie_bw,\n        prefix_hit_rate=prefix_hit_rate,\n    )\n\n    return {\n        \"block_size\": int(BLOCK_SIZE),\n        \"max_num_seqs\": max_num_seqs,\n        \"max_num_batched_tokens\": batched_tokens,\n        \"gpu_memory_utilization\": float(VRAM_UTIL),\n        \"enable_prefix_caching\": bool(ENABLE_PREFIX_CACHING),\n        \"kv_offloading_size_gib\": float(offload_gib),\n        \"max_model_len\": max_model_len,\n        \"scheduling_policy\": \"fcfs\",\n        \"kv_cache_dtype\": \"auto\",\n    }\n"
+      }
+    },
+    "description": "Case 2 S2 Code Evolution on 54153 GPU1: Evolve evoinfra/s2_targets/vllm_agent_scheduler_policy.py in an isolated worktree sandbox (Stage 1 physics/strict smoke -> Stage 2 real vLLM 0.30.0 Qwen3-8B GPU1 replay)."
+  },
+  "hardware": {
+    "machine_id": "54153_2xA100",
+    "gpu_model": "A100-SXM4-80GB",
+    "gpu_count": 1,
+    "vram_gb_per_gpu": 80.0,
+    "interconnect": "NVLink (NV12)",
+    "pcie_bw_gbps": 32.0,
+    "engine": "vllm",
+    "engine_version": "0.30.0+cu129",
+    "model_name": "Qwen3-8B",
+    "model_weights_gib": 16.4,
+    "kv_bytes_per_token": 147456
+  },
+  "server": {
+    "name": "server_54153",
+    "ssh_host": "115.190.90.101",
+    "ssh_port": 54153,
+    "ssh_user": "root",
+    "remote_root": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench",
+    "remote_code_dir": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/code",
+    "remote_vllm_bin": "/vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin",
+    "remote_vllm_py": "/vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin/python",
+    "remote_env_script": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/code/bench/scripts/env_54153.sh",
+    "slm_gpu": 0,
+    "slm_port": 8020,
+    "slm_local_forward_port": 18020,
+    "slm_model_path": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/models/Qwen3.5-4B",
+    "verifier_gpu": 1,
+    "verifier_port": 8011,
+    "target_model_path": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/models/Qwen3-8B-ms"
+  },
+  "small_model": {
+    "backend": "slm_http",
+    "model": "qwen3.5-4b",
+    "base_url": "http://127.0.0.1:18020/v1",
+    "generation": 0,
+    "lora_path": "",
+    "temperature": 0.2,
+    "max_tokens": 1200,
+    "timeout_s": 90.0,
+    "enable_steer": true,
+    "enable_critique": true,
+    "enable_distill": true,
+    "critique_min_win_prob": 0.35,
+    "disable_thinking": true
+  },
+  "large_executor": {
+    "backend": "codex",
+    "model": "auto",
+    "sandbox": "read-only",
+    "effort": "medium",
+    "timeout_s": 300.0,
+    "workdir": "."
+  },
+  "verifier": {
+    "backend": "remote_ssh",
+    "gpu": 1,
+    "port": 8011,
+    "worktree_root": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/tmp/s2_worktrees",
+    "stage1_cmd": "/vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin/python -m evoinfra.s2_targets.eval_vllm_s2 --stage smoke --worktree {worktree} --result-json {result_json} --workload {workload}",
+    "stage2_cmd": "/vepfs-mlp2/xts001/400119/autofigure_repro/.venv-vllm/bin/python -m evoinfra.s2_targets.eval_vllm_s2 --stage full --worktree {worktree} --result-json {result_json} --workload {workload} --gpu {gpu} --port {port} --model-path {model_path} --vllm-bin {vllm_bin} --root-dir {root_dir} --repo-root /vepfs-mlp2/xts001/400119/zgca-deploy-bench/code",
+    "run_strict_lossless": true,
+    "stage1_timeout_s": 30.0,
+    "stage2_timeout_s": 600.0,
+    "ssh_timeout_s": 900.0
+  },
+  "loop": {
+    "rounds": 2,
+    "candidates_per_round": 1,
+    "max_critique_revisions": 1,
+    "archive_strategy": "hero",
+    "seed": 42,
+    "max_wall_minutes": 180.0,
+    "max_gpu_minutes": 180.0,
+    "max_usd": 15.0,
+    "patience_rounds": 3,
+    "include_memory_in_state": true,
+    "deduplicate_candidates": true
+  }
+}

@@ -63,6 +63,10 @@ def estimate_kv_budget(payload: Dict[str, Any], hardware: HardwareProfile) -> Di
         "gpus_per_replica": gpus_per_replica,
         "replicas": dp,
         "max_full_len_concurrent_seqs": round(max_full_len_seqs_per_replica * dp, 2),
+        "prefix_sharing_note": (
+            "Worst-case 0%-prefix-sharing full-max_model_len bound; on high-prefix-hit multi-turn workloads "
+            "(e.g. 99% on agent_tool), safe max_num_seqs is typically 2x-4x higher."
+        ),
     }
     if max_model_len >= 1_000_000:
         # Physical floor for 1M tokens within 5.0s TTFT SLA

@@ -122,6 +122,8 @@ def build_executor_prompt(
 
     sections.append(
         "Important: Do NOT run shell commands or modify files on disk; synthesize the complete candidate directly from the context above. "
+        "When INFRA-LORA ADAPTER STEERING specifies concrete allowed knob values in `proposed_delta`, follow them faithfully "
+        "(do NOT clamp `max_num_seqs` down to worst-case 0%-prefix-sharing KV estimates on high-prefix-hit workloads). "
         "For patch_s2, return complete, syntactically valid Python file content inside payload.files=[{\"path\": \"...\", \"content\": \"...\"}] "
         "touching ONLY whitelisted paths. "
         "Return ONLY a JSON object with keys {\"rationale\": \"...\", \"payload\": {...}} matching the enforced JSON Schema."

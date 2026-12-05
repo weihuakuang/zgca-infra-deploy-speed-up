@@ -68,28 +68,33 @@ class RemoteSSHVerifier:
             parts.append(f"source {shlex.quote(srv.remote_env_script)}")
         if srv.remote_code_dir:
             parts.append(f"cd {shlex.quote(srv.remote_code_dir)}")
-        parts.append(f"CUDA_VISIBLE_DEVICES={srv.verifier_gpu} {shlex.quote(py_bin)} -m evoinfra.verifiers.remote_worker")
+        parts.append(f"PYTHONDONTWRITEBYTECODE=1 {shlex.quote(py_bin)} -m evoinfra.verifiers.remote_worker")
         remote_shell = " && ".join(parts)
         cmd.extend([target, remote_shell])
         return cmd
 
-    def _remote_verifier_config(self) -> Dict[str, Any]:
+    def _remote_verifier_config(self, candidate: CandidateArtifact) -> Dict[str, Any]:
         srv = self.server
+        remote_backend = "worktree_s2" if candidate.kind == "patch_s2" else "autotune_bridge"
         return {
-            "backend": "autotune_bridge",
+            "backend": remote_backend,
             "gpu": srv.verifier_gpu,
             "gpu_count": self.cfg.gpu_count,
             "cuda_visible_devices": str(srv.verifier_gpu),
             "port": self.cfg.port or srv.verifier_port,
             "model_path": self.cfg.model_path or srv.target_model_path,
-            "vllm_bin": self.cfg.vllm_bin if self.cfg.vllm_bin != "vllm" else f"{srv.remote_vllm_bin}/vllm",
+            "vllm_bin": self.cfg.vllm_bin if self.cfg.vllm_bin != "vllm" else srv.remote_vllm_bin,
             "root_dir": self.cfg.root_dir if self.cfg.root_dir != "." else srv.remote_root,
             "repo_dir": srv.remote_code_dir or ".",
+            "worktree_root": self.cfg.worktree_root or f"{srv.remote_root}/tmp/s2_worktrees",
+            "stage1_cmd": self.cfg.stage1_cmd,
+            "stage2_cmd": self.cfg.stage2_cmd,
             "stage1_smoke_limit": self.cfg.stage1_smoke_limit,
             "stage2_full_limit": self.cfg.stage2_full_limit,
             "run_strict_lossless": self.cfg.run_strict_lossless,
             "stage1_timeout_s": self.cfg.stage1_timeout_s,
             "stage2_timeout_s": self.cfg.stage2_timeout_s,
+            "smoke_max_regression_pct": self.cfg.smoke_max_regression_pct,
         }
 
     def verify(
@@ -102,7 +107,7 @@ class RemoteSSHVerifier:
             "candidate": candidate.to_dict(),
             "task": task.to_dict(),
             "hardware": hardware.to_dict(),
-            "verifier_config": self._remote_verifier_config(),
+            "verifier_config": self._remote_verifier_config(candidate),
         }
         cmd = self.build_ssh_command()
         t0 = time.monotonic()

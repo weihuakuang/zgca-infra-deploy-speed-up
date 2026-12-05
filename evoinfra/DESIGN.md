@@ -1,24 +1,21 @@
-# EvoInfra — Small-Model Infra-LoRA × Large Coding Agent Co-Evolution Framework
+# EvoInfra — Self-Evolving Infra World Model (IWM) × Frontier Coding Agent Framework
 
-> **核心定位**：把本地部署的轻量小模型（`Qwen3.5-4B / 9B`）做成冻结通用大模型（`Codex` / `AGY`）的 **External LoRA of Infra Knowledge**，通过 **内循环（Steer → Execute → Critique/Revise → Two-Stage Verify → Distill）** 与 **外循环（Trajectory Export → SFT/DPO/GRPO 更新小模型 LoRA）** 实现跨负载、跨引擎、可复现的 AI Infra 自主进化。
+> **核心定位**：以本地轻量小模型（`Qwen3.5-4B / 9B`）+ 真机实验记忆库构建可自进化的 **Infra World Model（IWM · 系统世界模型）**，在不修改冻结前沿编程智能体（`Codex` / `AGY`）权重的前提下，通过 **内循环（Steer 物理规划 → Execute 受控合成 → Critique 0-GPU 脑内仿真拦截 → Two-Stage Verify 真机验证 → Distill 误差归因）** 与 **外循环（Trajectory Export → SFT/DPO/GRPO 校准 IWM 权重）**，以小博大撬动跨负载、跨引擎、跨芯片的 AI Infra 自主进化。
 
 ---
 
-## 1. 为什么叫「LoRA of Infra Knowledge」
+## 1. 核心范式：为什么需要「Infra World Model (IWM)」
 
-在参数层，LoRA 通过冻结通用底座 $W_0$、只训练低秩残差 $\Delta W$ 实现低成本领域专精：
-$$h = W_0 x + \Delta W x$$
+冻结的通用编程智能体（`Codex` / `AGY`）擅长代码阅读、跨文件重构与补丁合成，但天生缺乏对目标硬件与推理引擎（HBM、NVLink/PCIe 带宽、KV 分页、Roofline、strict 数值边界）的**物理世界模型**——直接盲搜不仅编译/校验通过率低，还会反复在真机上试错烧卡时。
 
-在系统/部署优化里，我们无法微调黑盒前沿编程智能体（`Codex` / `AGY`）的权重，但它们拥有极强的代码阅读、重构、补丁合成能力；它们缺的是**当前硬件、推理引擎与真实负载上的物理直觉与实测记忆**。
+**EvoInfra** 用本地 `Qwen3.5-4B / 9B` + `Experiment Memory` 构成可塑的 **Infra World Model (IWM)**，以三个挂载点包裹冻结大模型（$System^* = Agent_0 \oplus IWM_{\theta}$）：
 
-**EvoInfra** 用本地 `Qwen3.5-4B / 9B`（自身可挂 LoRA 权重）+ `Experiment Memory` 充当外置残差适配器，在三个挂载点包裹冻结大模型：
-
-1. **Hook ① `steer`（前向注入 $\Delta_{\text{steer}}$）**：将硬件画像、历史成败记忆与 Roofline 约束压缩为结构化 `InfraAdapterPacket`（瓶颈诊断 + 先验锚定残差假设 + 不可触碰红线 + 编辑白名单），注入给 `Codex` / `AGY`。
-2. **Hook ② `critique`（零 GPU 审稿拦截 $\Delta_{\text{critic}}$）**：在候选配置/代码补丁上卡前，先过确定性 `StaticGate`（Schema / AST / 白名单 / 显存硬预算），再由 `Qwen3.5-4B/9B` 做毫秒级 Infra 审稿：
+1. **Hook ① `steer`（物理规划 / Planning）**：IWM 将硬件画像、Roofline 账本与历史成败记忆压缩为结构化 `InfraAdapterPacket`（瓶颈诊断 + 先验锚定残差假设 + 不可触碰红线 + 编辑白名单），定向引导 `Codex` / `AGY`。
+2. **Hook ② `critique`（0-GPU 脑内仿真 / Mental Rollout）**：在候选配置/代码补丁上真机前，先过确定性 `StaticGate`（Schema / AST / 白名单 / 显存硬预算），再由 IWM 在 GPU 外毫秒级推演该改动是否会 OOM、破坏 strict 无损或收益偏弱：
    - `PASS`：放行进入两级真机验证；
    - `REVISE`：附具体物理反驳理由，打回 `Codex` / `AGY` 当场重写（0 GPU 成本 fast-retry）；
    - `REJECT`：直接剪枝记账，不浪费 GPU 卡时。
-3. **Hook ③ `distill`（真机归因与外循环反哺 $\Delta_{\text{retro}}$）**：真机返回 `Telemetry` 后，小模型对比「预测 vs 实测」生成结构化 `InfraLesson` 写回记忆库，同时落盘完整 `TrajectoryRecord`；外循环一键导出 **SFT / DPO（同父代胜负对）/ GRPO（带标量 reward）** 数据微调 `Qwen3.5-4B/9B` LoRA 权重（`Gen 0 → Gen 1 → Gen K`），实现**不改大模型权重却让大模型在 Infra 任务上持续变强**。
+3. **Hook ③ `distill`（世界模型校准与外循环反哺）**：真机返回 `Telemetry` 后，IWM 对比「脑内推演 vs 真机实测」生成结构化 `InfraLesson` 写回记忆库，同时落盘完整 `TrajectoryRecord`；外循环一键导出 **SFT / DPO（同父代胜负对）/ GRPO（带标量 reward）** 数据微调 `Qwen3.5-4B/9B` LoRA 权重（`Gen 0 → Gen 1 → Gen K`），实现**不改大模型权重却让大模型越跑越懂硬件物理**。
 
 ---
 
@@ -90,6 +87,7 @@ $$h = W_0 x + \Delta W x$$
 - `evoinfra/verifiers/`：两级漏斗验证器协议、`AutotuneVerifierBridge`（无缝复用现有 `autotune/evaluate.py` + `strict_lossless.py`）与 `FakeVerifier`。
 - `evoinfra/memory/`：SQLite 持久化 `ExperimentStore` + 可插拔归档策略（`ParetoArchive` / `IslandArchive` / `HeroRecombiner`）。
 - `evoinfra/evolution/`：一键导出 SFT / DPO / GRPO 训练数据集 JSONL + 外循环训练回调契约。
+- `evoinfra/viz/`：零外部依赖自包含 HTML + 矢量 SVG 可视化引擎（每次 `run` 自动出 `dashboard.html`、每次 `ablate` 自动出 `ablation_dashboard.html`，并提供 `evoinfra visualize` 多实验同轴帕累托对比）。
 - `evoinfra/runner.py` & `evoinfra/cli.py`：核心状态机（支持预算控制、Critic fast-retry、断点续跑、消融对比）与命令行入口 `python3 -m evoinfra`。
 
 ---

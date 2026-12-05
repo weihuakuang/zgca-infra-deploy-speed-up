@@ -331,7 +331,7 @@ def apply_s2_patch(
     applied_diff = ""
     if used_git:
         st = subprocess.run(
-            ["git", "-C", str(wt_dir), "status", "--porcelain"],
+            ["git", "-C", str(wt_dir), "status", "--porcelain", "-uall"],
             capture_output=True,
             text=True,
             check=False,

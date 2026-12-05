@@ -80,13 +80,22 @@ def _compact_state_for_slm(state: StatePacket) -> Dict[str, Any]:
         }
         for r in (state.recent_runs or [])[-5:]
     ]
+    anchor_payload = dict(state.anchor_payload or {})
+    allowed_knobs = set(state.task.get("allowed_knobs") or [])
+    if state.task.get("artifact_kind") == ARTIFACT_PARAM_S1 and allowed_knobs:
+        tunable_anchor = {k: v for k, v in anchor_payload.items() if k in allowed_knobs}
+        frozen_context = {k: v for k, v in anchor_payload.items() if k not in allowed_knobs}
+    else:
+        tunable_anchor = anchor_payload
+        frozen_context = {}
     return {
         "round_idx": state.round_idx,
         "task": task_compact,
         "hardware": state.hardware,
         "anchor_id": state.anchor_id,
         "anchor_metrics": state.anchor_metrics,
-        "anchor_payload": state.anchor_payload,
+        "tunable_anchor_payload": tunable_anchor,
+        "frozen_immutable_fields": frozen_context,
         "pareto_frontier": frontier_compact,
         "recent_runs": recent_compact,
         "active_lessons": (state.active_lessons or [])[-5:],
@@ -111,7 +120,10 @@ def build_steer_messages(state: StatePacket) -> Tuple[str, str]:
         "Parent B's VRAM/secondary win to Pareto-dominate both.\n"
         "4. Follow `experience.candidate_slot_directive` if present so candidates explore complementary directions "
         "without repeating already-tested configurations.\n"
-        "5. Respect every item in `hard_guardrails` (strict lossless / whitelist / VRAM budget).\n\n"
+        "5. Respect every item in `hard_guardrails` (strict lossless / whitelist / VRAM budget).\n"
+        "6. FROZEN FIELD GUARD: For `param_s1`, ONLY propose knobs listed in `task.allowed_knobs`! "
+        "NEVER propose changing fixed baseline fields outside `task.allowed_knobs` "
+        "(e.g., `scheduling_policy`, `max_model_len`, `kv_cache_dtype`).\n\n"
         f"StatePacket JSON:\n{json.dumps(compact, ensure_ascii=False, indent=2)}\n\n"
         "Return JSON with exact keys:\n"
         "{\n"
@@ -165,8 +177,9 @@ def build_critique_messages(
         "`hard_guardrails`, and `best_frontier_to_beat`.\n"
         "Strict Revision Rules (MUST return verdict='revise' with exact line/constant fix when ANY applies):\n"
         "1. `static_gate.passed` is False, or candidate violates any strict lossless / whitelist / VRAM guardrail.\n"
-        "2. Candidate ignored a concrete constant/knob change requested in `steer_packet.proposed_delta` "
-        "(check `candidate_diff_vs_baseline.unchanged_baseline_tunables`!).\n"
+        "2. Candidate ignored an ALLOWED knob/constant change requested in `steer_packet.proposed_delta` "
+        "(check `candidate_diff_vs_baseline.unchanged_baseline_tunables`! NEVER demand changes to frozen fields "
+        "outside `task.allowed_knobs` such as `scheduling_policy`, `max_model_len`, or `kv_cache_dtype`).\n"
         "3. Candidate leaves an obvious primary bottleneck untouched (e.g., concurrency cap still below active workload "
         "sessions) OR aggressively keeps everything in GPU VRAM without offloading/bounds (risking huge VRAM regression).\n"
         "4. Candidate looks strictly weaker than `best_frontier_to_beat` without offering a meaningful Pareto trade-off.\n"

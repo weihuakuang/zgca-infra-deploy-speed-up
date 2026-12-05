@@ -69,6 +69,8 @@ class SLMHttpAdapter:
             "temperature": self.cfg.temperature,
             "max_tokens": self.cfg.max_tokens,
         }
+        if getattr(self.cfg, "disable_thinking", True):
+            body["chat_template_kwargs"] = {"enable_thinking": False}
         req = urllib.request.Request(
             url,
             data=json.dumps(body).encode("utf-8"),
@@ -115,6 +117,11 @@ class SLMHttpAdapter:
         round_id = f"r{state.round_idx:03d}"
         sys_p, user_p = build_steer_messages(state)
         parsed, raw, cost = self._chat_json(sys_p, user_p, role="slm_steer", round_id=round_id)
+        raw_delta = parsed.get("proposed_delta") if isinstance(parsed.get("proposed_delta"), dict) else {}
+        allowed_knobs = set(state.task.get("allowed_knobs") or [])
+        if state.task.get("artifact_kind") == "param_s1" and allowed_knobs:
+            raw_delta = {k: v for k, v in raw_delta.items() if k in allowed_knobs}
+
         pkt = InfraAdapterPacket(
             packet_id=f"pkt_{round_id}_g{self.generation}",
             adapter_name=self.name,
@@ -124,7 +131,7 @@ class SLMHttpAdapter:
             roofline_note=str(parsed.get("roofline_note", "")),
             anchor_id=state.anchor_id,
             residual_hypothesis=str(parsed.get("residual_hypothesis", "")),
-            proposed_delta=parsed.get("proposed_delta") if isinstance(parsed.get("proposed_delta"), dict) else {},
+            proposed_delta=raw_delta,
             hard_guardrails=[str(x) for x in (parsed.get("hard_guardrails") or [])],
             edit_scope=[str(x) for x in (parsed.get("edit_scope") or [])],
             expected_delta=parsed.get("expected_delta") if isinstance(parsed.get("expected_delta"), dict) else {},

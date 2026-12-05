@@ -23,11 +23,16 @@ from evoinfra.runner import EvoInfraRunner
 from evoinfra.stages import ALL_STAGES, STAGE_SPECS, evaluate_stage_readiness
 from evoinfra.vianet.acceptance import DEFAULT_LADDER_RUNGS, VianetAcceptanceSpec
 from evoinfra.vianet.runner import run_vianet_benchmark
+from evoinfra.viz import render_comparison_dashboard, render_run_dashboard_from_dir
 
 
 def _build_config_from_args(args: argparse.Namespace) -> EvoInfraConfig:
     if getattr(args, "config", ""):
         cfg = EvoInfraConfig.from_json_file(args.config)
+        if getattr(args, "run_name", None) and args.run_name != "evoinfra_demo":
+            cfg.run_name = args.run_name
+        if getattr(args, "out", None) and args.out != "evoinfra/runs/demo":
+            cfg.output_dir = args.out
     else:
         hw_profile = getattr(args, "hardware_profile", None)
         if not hw_profile and getattr(args, "workload", "").startswith("vianet_1m"):
@@ -80,6 +85,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             "stats": summary["stats"],
             "costs": summary["costs"]["totals"],
             "report": str(Path(cfg.output_dir) / "report.md"),
+            "dashboard": summary.get("dashboard", str(Path(cfg.output_dir) / "dashboard.html")),
             "db_path": summary["db_path"],
         },
         indent=2,
@@ -113,7 +119,13 @@ def cmd_ablate(args: argparse.Namespace) -> int:
     out_file = Path(base_cfg.output_dir) / "ablation_summary.json"
     out_file.parent.mkdir(parents=True, exist_ok=True)
     out_file.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(json.dumps(results, indent=2, ensure_ascii=False))
+    run_pairs = [(arm, Path(base_cfg.output_dir) / arm) for arm in arms]
+    dash_path = render_comparison_dashboard(
+        run_pairs,
+        out_path=Path(base_cfg.output_dir) / "ablation_dashboard.html",
+        title=f"EvoInfra Ablation · {base_cfg.run_name}",
+    )
+    print(json.dumps({"results": results, "dashboard": str(dash_path)}, indent=2, ensure_ascii=False))
     return 0
 
 
@@ -179,6 +191,27 @@ def cmd_demo(args: argparse.Namespace) -> int:
     )
     print(json.dumps(res, indent=2, ensure_ascii=False))
     return 0
+
+
+def cmd_visualize(args: argparse.Namespace) -> int:
+    if args.runs:
+        pairs = []
+        for spec in args.runs:
+            if "=" in spec:
+                lbl, p = spec.split("=", 1)
+            else:
+                p = spec
+                lbl = Path(spec).name
+            pairs.append((lbl.strip(), Path(p.strip())))
+        out = Path(args.out) if args.out else Path("evoinfra/runs/comparison_dashboard.html")
+        dash = render_comparison_dashboard(pairs, out_path=out, title=args.title)
+        print(json.dumps({"dashboard": str(dash), "runs": len(pairs)}, indent=2, ensure_ascii=False))
+        return 0
+    if args.run_dir:
+        dash = render_run_dashboard_from_dir(args.run_dir, out_path=args.out or None)
+        print(json.dumps({"dashboard": str(dash)}, indent=2, ensure_ascii=False))
+        return 0
+    raise SystemExit("Provide either --run-dir <dir> or --runs [label=]dir ...")
 
 
 def cmd_stage_status(args: argparse.Namespace) -> int:
@@ -278,6 +311,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp_st.add_argument("--db", default="")
     sp_st.add_argument("--workload", default="")
     sp_st.set_defaults(func=cmd_stage_status)
+
+    sp_viz = sub.add_parser("visualize", help="Generate offline HTML + SVG dashboard for a run or multi-run comparison")
+    sp_viz.add_argument("--run-dir", default="", help="Single EvoInfra run directory (with summary.json + memory.db)")
+    sp_viz.add_argument("--runs", nargs="+", default=[], help="Multiple runs to compare, e.g. 'Case1_Codex=dir1' 'Case2_S2=dir2'")
+    sp_viz.add_argument("--out", default="", help="Output HTML file path")
+    sp_viz.add_argument("--title", default="EvoInfra Multi-Run Comparison")
+    sp_viz.set_defaults(func=cmd_visualize)
 
     sp_vn = sub.add_parser("vianet-bench", help="Run Vianet 8-GPU 1M-context ladder or dual-scenario acceptance suite")
     sp_vn.add_argument("--mode", choices=["ladder", "dual"], default="ladder")

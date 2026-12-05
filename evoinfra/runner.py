@@ -34,6 +34,7 @@ from evoinfra.executors import make_large_executor
 from evoinfra.memory import ExperimentStore, make_archive
 from evoinfra.memory.experience import build_contrastive_experience, diff_tunables, profile_payload
 from evoinfra.verifiers import make_verifier
+from evoinfra.viz import render_run_dashboard
 
 
 def _utc_now() -> str:
@@ -254,7 +255,10 @@ class EvoInfraRunner:
                         reward=-0.5,
                         error="; ".join(gate_res.errors),
                     )
-                elif critique.verdict in (CRITIQUE_REJECT, CRITIQUE_REVISE):
+                elif critique.verdict == CRITIQUE_REJECT or (
+                    critique.verdict == CRITIQUE_REVISE
+                    and critique.win_prob < self.cfg.small_model.critique_min_win_prob
+                ):
                     stats["critique_rejects"] += 1
                     verify_res = VerifyResult(
                         run_id=f"rej_{cand_id}",
@@ -364,10 +368,12 @@ class EvoInfraRunner:
             "rounds": round_summaries,
             "db_path": str(self.store.db_path),
         }
+        summary["dashboard"] = str(self.out_dir / "dashboard.html")
         (self.out_dir / "summary.json").write_text(
             json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
         )
         self._render_markdown_report(summary)
+        render_run_dashboard(summary, self.store, self.out_dir / "dashboard.html")
         return summary
 
     def _render_markdown_report(self, summary: Dict[str, Any]) -> None:
