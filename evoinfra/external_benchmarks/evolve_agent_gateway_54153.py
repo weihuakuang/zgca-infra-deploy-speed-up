@@ -46,31 +46,16 @@ USD_PER_M_OUTPUT = 0.1855
 USD_PER_GPU_HOUR = 1.64
 
 
+from evoinfra.metrics_pareto import parse_prometheus_metrics_text
+
+
 def scrape_vllm_metrics(port: int) -> Dict[str, float]:
-    out = {"prefix_hits": 0.0, "prefix_queries": 0.0, "preemptions": 0.0}
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/metrics", timeout=5) as resp:
             text = resp.read().decode("utf-8", errors="ignore")
-        for line in text.splitlines():
-            if line.startswith("#") or not line.strip():
-                continue
-            parts = line.rsplit(" ", 1)
-            if len(parts) != 2:
-                continue
-            k, v_str = parts
-            try:
-                v = float(v_str)
-            except ValueError:
-                continue
-            if k.startswith("vllm:prefix_cache_hits_total"):
-                out["prefix_hits"] += v
-            elif k.startswith("vllm:prefix_cache_queries_total"):
-                out["prefix_queries"] += v
-            elif k.startswith("vllm:num_preemptions_total"):
-                out["preemptions"] += v
+        return parse_prometheus_metrics_text(text)
     except Exception:
-        pass
-    return out
+        return {"prefix_hits": 0.0, "prefix_queries": 0.0, "preemptions": 0.0, "sglang_cache_hit_rate": -1.0}
 
 
 class EvolvableGatewayServer:

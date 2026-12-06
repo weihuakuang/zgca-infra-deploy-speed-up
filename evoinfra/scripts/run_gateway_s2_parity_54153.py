@@ -40,6 +40,7 @@ from evoinfra.metrics_pareto import (
 from evoinfra.runner import EvoInfraRunner
 
 ARM_PRESETS = {
+    "evodeploy-hybrid": ("hybrid_s2", False),
     "evodeploy-heuristic-only": ("heuristic_ucb1", False),
     "evodeploy-heuristic-uniform": ("heuristic_ucb1_uniform", False),
     "openevolve-deploy-matched": ("openevolve_matched", False),
@@ -287,7 +288,18 @@ def write_report(results: List[Dict[str, Any]], out_path: Path) -> None:
             f"| `{r['wall_seconds']:.1f}` | `{ld['gpu0_slm_seconds']:.1f}+{ld['gpu1_verifier_seconds']:.1f}` "
             f"| `${ld['total_usd']:.4f}` |"
         )
-    if "evodeploy-heuristic-only" in by_arm:
+    if "evodeploy-hybrid" in by_arm:
+        lines.append("")
+        lines.append("## Pairwise Frontier Coverage (C-Metric)")
+        f_hyb = [tuple(p) for p in by_arm["evodeploy-hybrid"]["norm_frontier"]]
+        for other in ("evodeploy-heuristic-only", "openevolve-deploy-matched"):
+            if other in by_arm:
+                f_oth = [tuple(p) for p in by_arm[other]["norm_frontier"]]
+                lines.append(
+                    f"- `C(evodeploy-hybrid, {other}) = {compute_c_metric(f_hyb, f_oth):.3f}` | "
+                    f"`C({other}, evodeploy-hybrid) = {compute_c_metric(f_oth, f_hyb):.3f}`"
+                )
+    elif "evodeploy-heuristic-only" in by_arm:
         lines.append("")
         lines.append("## Pairwise Frontier Coverage (C-Metric)")
         f_heur = [tuple(p) for p in by_arm["evodeploy-heuristic-only"]["norm_frontier"]]

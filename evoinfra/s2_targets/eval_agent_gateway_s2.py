@@ -345,7 +345,12 @@ async def _run_live_gateway_eval(
 
     d_hits = max(0.0, m_after["prefix_hits"] - m_before["prefix_hits"])
     d_queries = max(0.0, m_after["prefix_queries"] - m_before["prefix_queries"])
-    prefix_hit = (d_hits / d_queries) if d_queries > 0 else 0.0
+    if d_queries > 0:
+        prefix_hit = d_hits / d_queries
+    elif float(m_after.get("sglang_cache_hit_rate", -1.0)) >= 0.0:
+        prefix_hit = float(m_after["sglang_cache_hit_rate"])
+    else:
+        prefix_hit = 0.0
     preemptions = int(round(max(0.0, m_after["preemptions"] - m_before["preemptions"])))
 
     metrics = {

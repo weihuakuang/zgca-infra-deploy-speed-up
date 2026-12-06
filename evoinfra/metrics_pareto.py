@@ -146,3 +146,75 @@ def compute_full_stack_usd(
         "total_gpu_seconds": round(gpu0_s + gpu1_s, 3),
         "total_usd": round(total_usd, 6),
     }
+
+
+def block_bootstrap_ci(
+    values: Sequence[float],
+    *,
+    block_size: int = 8,
+    n_resamples: int = 2000,
+    alpha: float = 0.05,
+    seed: int = 42,
+) -> Dict[str, float]:
+    """Contiguous time-block bootstrap 95% CI respecting shared-queue batching correlation (D14)."""
+    import random
+
+    arr = [float(v) for v in values]
+    n = len(arr)
+    if n == 0:
+        return {"mean": 0.0, "ci_low": 0.0, "ci_high": 0.0, "n": 0}
+    mean_val = sum(arr) / n
+    if n == 1:
+        return {"mean": round(mean_val, 4), "ci_low": round(mean_val, 4), "ci_high": round(mean_val, 4), "n": 1}
+
+    b = max(1, min(int(block_size), n))
+    n_starts = max(1, n - b + 1)
+    n_blocks = (n + b - 1) // b
+    rng = random.Random(seed)
+    boot_means: List[float] = []
+    for _ in range(max(100, int(n_resamples))):
+        sample: List[float] = []
+        for _ in range(n_blocks):
+            start = rng.randrange(n_starts)
+            sample.extend(arr[start : start + b])
+        sample = sample[:n]
+        boot_means.append(sum(sample) / n)
+    boot_means.sort()
+    lo_idx = max(0, int((alpha / 2.0) * len(boot_means)))
+    hi_idx = min(len(boot_means) - 1, int((1.0 - alpha / 2.0) * len(boot_means)))
+    return {
+        "mean": round(mean_val, 4),
+        "ci_low": round(boot_means[lo_idx], 4),
+        "ci_high": round(boot_means[hi_idx], 4),
+        "n": n,
+    }
+
+
+def parse_prometheus_metrics_text(text: str) -> Dict[str, float]:
+    """Mechanical multi-engine Prometheus parser supporting both vLLM and SGLang (D5/D14)."""
+    out = {
+        "prefix_hits": 0.0,
+        "prefix_queries": 0.0,
+        "preemptions": 0.0,
+        "sglang_cache_hit_rate": -1.0,
+    }
+    for line in (text or "").splitlines():
+        if line.startswith("#") or not line.strip():
+            continue
+        parts = line.rsplit(" ", 1)
+        if len(parts) != 2:
+            continue
+        k, v_str = parts
+        try:
+            v = float(v_str)
+        except ValueError:
+            continue
+        if k.startswith("vllm:prefix_cache_hits_total") or k.startswith("sglang:cached_tokens_total"):
+            out["prefix_hits"] += v
+        elif k.startswith("vllm:prefix_cache_queries_total") or k.startswith("sglang:prompt_tokens_total"):
+            out["prefix_queries"] += v
+        elif k.startswith("vllm:num_preemptions_total") or k.startswith("sglang:num_retracted_reqs"):
+            out["preemptions"] += v
+        elif k.startswith("sglang:cache_hit_rate"):
+            out["sglang_cache_hit_rate"] = v
+    return out

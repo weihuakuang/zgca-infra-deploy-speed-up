@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from evoinfra.adapters.fake import FakeSLMAdapter
 from evoinfra.adapters.heuristic import HeuristicInfraAdapter
+from evoinfra.adapters.hybrid_roofline_open import HybridRooflineOpenAdapter
 from evoinfra.adapters.null import NullInfraAdapter
 from evoinfra.adapters.roofline_ucb1 import RooflineUCB1Adapter
 from evoinfra.adapters.slm_http import SLMHttpAdapter
@@ -17,6 +18,8 @@ def make_infra_adapter(cfg: SmallModelConfig) -> InfraAdapterProtocol:
         return HeuristicInfraAdapter(cfg)
     if cfg.backend == "roofline_ucb1":
         return RooflineUCB1Adapter(cfg)
+    if cfg.backend == "hybrid_roofline_open":
+        return HybridRooflineOpenAdapter(cfg)
     if cfg.backend == "null":
         return NullInfraAdapter(cfg)
     if cfg.backend == "fake":
@@ -28,6 +31,7 @@ __all__ = [
     "SLMHttpAdapter",
     "HeuristicInfraAdapter",
     "RooflineUCB1Adapter",
+    "HybridRooflineOpenAdapter",
     "NullInfraAdapter",
     "FakeSLMAdapter",
     "make_infra_adapter",

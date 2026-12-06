@@ -233,6 +233,49 @@ class TestExperienceParetoGapsAndGatewaySmoke(unittest.TestCase):
             res_bad = run_stage1_smoke(Path(td))
             self.assertIn("Transparency violation", res_bad.get("error", ""))
 
+    def test_hybrid_steering_transitions_from_warm_start_to_open_algorithmic(self) -> None:
+        from evoinfra.adapters import HybridRooflineOpenAdapter
+
+        adapter = make_infra_adapter(SmallModelConfig(backend="hybrid_roofline_open"))
+        self.assertIsInstance(adapter, HybridRooflineOpenAdapter)
+        task = TaskSpec(
+            task_id="gw_test",
+            workload="agent_gateway",
+            artifact_kind=ARTIFACT_PATCH_S2,
+            whitelist_paths=["evoinfra/s2_targets/agent_gateway_policy.py"],
+        )
+        s0 = StatePacket(round_idx=0, generation=0, task=task.to_dict(), hardware=HardwareProfile().to_dict(), anchor_id="baseline", anchor_payload={})
+        p0, c0 = adapter.steer(s0)
+        self.assertTrue(p0.proposed_delta)  # Round 0: Roofline+UCB1 warm-start
+        self.assertEqual(c0.gpu_seconds, 0.0)
+
+        s1 = StatePacket(round_idx=1, generation=0, task=task.to_dict(), hardware=HardwareProfile().to_dict(), anchor_id="r000_c00", anchor_payload={})
+        p1, c1 = adapter.steer(s1)
+        self.assertEqual(p1.proposed_delta, {})  # Round 1+: Open #EVOLVE-BLOCK algorithmic freedom!
+        self.assertIn("FULL algorithmic freedom", p1.roofline_note)
+        self.assertEqual(c1.gpu_seconds, 0.0)
+
+    def test_sglang_prometheus_parser_and_block_bootstrap_ci(self) -> None:
+        from evoinfra.metrics_pareto import block_bootstrap_ci, parse_prometheus_metrics_text
+
+        sglang_txt = (
+            "# HELP sglang:cache_hit_rate Cache hit rate\n"
+            "sglang:cache_hit_rate{model=\"qwen3\"} 0.742\n"
+            "sglang:cached_tokens_total{model=\"qwen3\"} 150000\n"
+            "sglang:prompt_tokens_total{model=\"qwen3\"} 200000\n"
+            "sglang:num_retracted_reqs{model=\"qwen3\"} 0\n"
+        )
+        parsed = parse_prometheus_metrics_text(sglang_txt)
+        self.assertAlmostEqual(parsed["prefix_hits"], 150000.0)
+        self.assertAlmostEqual(parsed["prefix_queries"], 200000.0)
+        self.assertAlmostEqual(parsed["sglang_cache_hit_rate"], 0.742)
+        self.assertEqual(parsed["preemptions"], 0.0)
+
+        ci = block_bootstrap_ci([100.0, 102.0, 98.0, 105.0, 99.0, 101.0, 103.0, 97.0] * 4, block_size=4, n_resamples=500)
+        self.assertLessEqual(ci["ci_low"], ci["mean"])
+        self.assertLessEqual(ci["mean"], ci["ci_high"])
+        self.assertEqual(ci["n"], 32)
+
 
 if __name__ == "__main__":
     unittest.main()

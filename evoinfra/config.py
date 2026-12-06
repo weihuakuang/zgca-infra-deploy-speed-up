@@ -192,6 +192,7 @@ ABLATION_PRESETS = (
     "no_critique",
     "heuristic",
     "heuristic_ucb1",
+    "hybrid_s2",
     "openevolve_matched",
     "uniform_subedit",
 )
@@ -238,6 +239,14 @@ def apply_ablation_preset(cfg: EvoInfraConfig, preset: str) -> EvoInfraConfig:
         out.small_model.enable_critique = True
         out.small_model.enable_distill = True
         out.loop.include_memory_in_state = True
+    elif preset == "hybrid_s2":
+        # Two-stage hybrid: Round 0 Roofline+UCB1 warm-start -> Round 1+ open #EVOLVE-BLOCK algorithmic synthesis (0 SLM)
+        out.small_model.backend = "hybrid_roofline_open"
+        out.small_model.enable_steer = True
+        out.small_model.enable_critique = True
+        out.small_model.enable_distill = True
+        out.loop.include_memory_in_state = True
+        out.loop.archive_strategy = "hero"
     elif preset == "openevolve_matched":
         # D2 & D8: Parity-locked deployment-aware OpenEvolve (same Codex, EVOLVE-BLOCK, StaticGate, 25s smoke, budget)
         out.small_model.backend = "null"
