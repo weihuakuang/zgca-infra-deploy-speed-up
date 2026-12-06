@@ -279,8 +279,9 @@ async def replay_sessions(
                         "max_tokens": turn["max_tokens"],
                         "stream": True,
                         "stream_options": {"include_usage": True},
-                        "chat_template_kwargs": {"enable_thinking": False},
                     }
+                    if "qwen" in model_name.lower():
+                        payload["chat_template_kwargs"] = {"enable_thinking": False}
                     t_req = time.monotonic()
                     t_first: Optional[float] = None
                     chunks: List[str] = []

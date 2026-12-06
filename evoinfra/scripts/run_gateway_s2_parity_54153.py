@@ -85,6 +85,8 @@ def build_gateway_base_config(
     backend_port: int,
     gateway_port: int,
     baseline_metrics: Dict[str, float],
+    executor_backend: str = "codex",
+    model_name: str = "qwen3-8b",
 ) -> EvoInfraConfig:
     target_rel = "evoinfra/s2_targets/agent_gateway_policy.py"
     target_src = Path(target_rel).read_text(encoding="utf-8")
@@ -131,7 +133,7 @@ def build_gateway_base_config(
     stage2_cmd = (
         f"{py} -m evoinfra.s2_targets.eval_agent_gateway_s2 "
         f"--stage full --worktree {{worktree}} --result-json {{result_json}} "
-        f"--backend-port {backend_port} --gateway-port {gateway_port} --model-name qwen3-8b "
+        f"--backend-port {backend_port} --gateway-port {gateway_port} --model-name {model_name} "
         f"--sessions 48 --turns 4 --base-seed {seed}"
     )
 
@@ -158,9 +160,9 @@ def build_gateway_base_config(
             use_guided_json=True,
         ),
         large_executor=LargeExecutorConfig(
-            backend="codex",
+            backend=executor_backend,
             model="auto",
-            sandbox="read-only",
+            sandbox="plan" if executor_backend == "agy" else "read-only",
             effort="medium",
             timeout_s=240.0,
             workdir=".",
@@ -308,6 +310,9 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=2026)
     ap.add_argument("--backend-port", type=int, default=8011)
     ap.add_argument("--gateway-port", type=int, default=8091)
+    ap.add_argument("--executor", default="codex", choices=["codex", "agy"])
+    ap.add_argument("--model-name", default="qwen3-8b")
+    ap.add_argument("--measure-baseline", action="store_true")
     args = ap.parse_args()
 
     out_root = Path(args.out)
@@ -319,6 +324,35 @@ def main() -> int:
         "prefix_hit_rate": 0.0073,
         "preemptions": 1,
     }
+    if args.measure_baseline:
+        import subprocess
+
+        srv = default_server_54153()
+        remote_cmd = (
+            f"cd {srv.remote_code_dir} && "
+            f"EVOINFRA_CANDIDATE_ID=baseline_{args.seed} {srv.remote_vllm_py} "
+            f"-m evoinfra.s2_targets.eval_agent_gateway_s2 --stage full --worktree . "
+            f"--result-json /tmp/gw_baseline_{args.model_name}.json "
+            f"--backend-port {args.backend_port} --gateway-port {args.gateway_port} "
+            f"--model-name {args.model_name} --sessions 48 --turns 4 --base-seed {args.seed} && "
+            f"cat /tmp/gw_baseline_{args.model_name}.json"
+        )
+        proc = subprocess.run(
+            ["ssh", "-p", str(srv.ssh_port), "-o", "BatchMode=yes", f"{srv.ssh_user}@{srv.ssh_host}", remote_cmd],
+            text=True,
+            capture_output=True,
+            timeout=300,
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            blob = json.loads(proc.stdout[proc.stdout.find("{") :])
+            if isinstance(blob.get("metrics"), dict):
+                baseline_metrics = blob["metrics"]
+                (out_root / "baseline_live.json").write_text(
+                    json.dumps(blob, indent=2, ensure_ascii=False), encoding="utf-8"
+                )
+                print(f"[BASELINE LIVE {args.model_name}] {baseline_metrics}", flush=True)
+
     base_cfg = build_gateway_base_config(
         rounds=args.rounds,
         candidates=args.candidates,
@@ -326,6 +360,8 @@ def main() -> int:
         backend_port=args.backend_port,
         gateway_port=args.gateway_port,
         baseline_metrics=baseline_metrics,
+        executor_backend=args.executor,
+        model_name=args.model_name,
     )
 
     results_path = out_root / "parity_summary.json"

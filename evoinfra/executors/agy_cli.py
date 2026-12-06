@@ -88,25 +88,36 @@ class AGYCLIExecutor:
                 encoding="utf-8",
             )
             cmd = self.build_command(prompt, schema_path)
-            try:
-                proc = subprocess.run(
-                    cmd,
-                    cwd=str(Path(self.cfg.workdir).resolve()),
-                    text=True,
-                    capture_output=True,
-                    timeout=self.cfg.timeout_s + 15.0,
-                    check=False,
-                )
-                stdout = proc.stdout or ""
-                if proc.returncode != 0 and not stdout.strip():
-                    err_msg = (proc.stderr or "")[:500]
-            except (OSError, subprocess.TimeoutExpired) as exc:
-                err_msg = str(exc)
+            for attempt in range(2):
+                try:
+                    proc = subprocess.run(
+                        cmd,
+                        cwd=str(Path(self.cfg.workdir).resolve()),
+                        text=True,
+                        capture_output=True,
+                        timeout=self.cfg.timeout_s + 15.0,
+                        check=False,
+                    )
+                    stdout = proc.stdout or ""
+                    if stdout.strip():
+                        err_msg = ""
+                        break
+                    if proc.returncode != 0:
+                        err_msg = (proc.stderr or "")[-500:]
+                except (OSError, subprocess.TimeoutExpired) as exc:
+                    err_msg = str(exc)
+                if attempt == 0:
+                    time.sleep(2.0)
 
         dt = time.monotonic() - t0
         envelope = extract_json_object(stdout)
-        # agy --output-format json may wrap final text inside result/response/text
-        inner_raw = envelope.get("result") or envelope.get("response") or envelope.get("text")
+        # agy --output-format json --json-schema provides parsed `structured_output` directly
+        inner_raw = (
+            envelope.get("structured_output")
+            or envelope.get("result")
+            or envelope.get("response")
+            or envelope.get("text")
+        )
         if isinstance(inner_raw, str):
             parsed = extract_json_object(inner_raw)
         elif isinstance(inner_raw, dict):
@@ -121,8 +132,15 @@ class AGYCLIExecutor:
         payload = parsed.get("payload") if isinstance(parsed.get("payload"), dict) else {}
         if artifact_kind == ARTIFACT_PARAM_S1 and payload:
             merged = dict(state.anchor_payload)
-            merged.update(payload)
+            merged.update({k: v for k, v in payload.items() if v is not None})
             payload = merged
+        elif isinstance(payload.get("files"), list):
+            files_map: Dict[str, str] = {}
+            for item in payload["files"]:
+                if isinstance(item, dict) and item.get("path"):
+                    files_map[str(item["path"])] = str(item.get("content", ""))
+            payload = dict(payload)
+            payload["files"] = files_map
 
         rationale = str(parsed.get("rationale", "")) or (f"agy_error: {err_msg}" if err_msg else "")
         cand = CandidateArtifact(
