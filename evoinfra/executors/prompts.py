@@ -125,7 +125,8 @@ def build_executor_prompt(
         "When INFRA-LORA ADAPTER STEERING specifies concrete allowed knob values in `proposed_delta`, follow them faithfully "
         "(do NOT clamp `max_num_seqs` down to worst-case 0%-prefix-sharing KV estimates on high-prefix-hit workloads). "
         "For patch_s2, return complete, syntactically valid Python file content inside payload.files=[{\"path\": \"...\", \"content\": \"...\"}] "
-        "touching ONLY whitelisted paths. "
+        "touching ONLY whitelisted paths. If the anchor file contains `# EVOLVE-BLOCK-START` and `# EVOLVE-BLOCK-END`, "
+        "you MUST preserve every single line outside those markers byte-for-byte identically and ONLY modify code inside the EVOLVE-BLOCK. "
         "Return ONLY a JSON object with keys {\"rationale\": \"...\", \"payload\": {...}} matching the enforced JSON Schema."
     )
     return "\n\n".join(sections)
