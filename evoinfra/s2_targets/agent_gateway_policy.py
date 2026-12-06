@@ -80,6 +80,28 @@ class AgentGatewayPolicy:
             self.admitted_last_ts[run_id] = now
 
     # EVOLVE-BLOCK-START
+    # Default evolved runtime parameters (used by `build_default_policy_config`)
+    DEFAULT_MODE: str = "direct"
+    DEFAULT_MAX_ACTIVE_PROGRAMS: int = 9999
+    DEFAULT_MAX_INFLIGHT_REQUESTS: int = 9999
+    DEFAULT_KV_BUDGET_BYTES: int = 180_000
+    DEFAULT_PRIORITY_RULE: str = "fifo"
+    DEFAULT_IDLE_RELEASE_S: float = 12.0
+    DEFAULT_STARVATION_AGE_S: float = 18.0
+
+    @classmethod
+    def build_default_policy_config(cls) -> PolicyConfig:
+        """Return the active evolved gateway configuration."""
+        return PolicyConfig(
+            mode=cls.DEFAULT_MODE,
+            max_active_programs=cls.DEFAULT_MAX_ACTIVE_PROGRAMS,
+            max_inflight_requests=cls.DEFAULT_MAX_INFLIGHT_REQUESTS,
+            kv_budget_bytes=cls.DEFAULT_KV_BUDGET_BYTES,
+            priority_rule=cls.DEFAULT_PRIORITY_RULE,
+            idle_release_s=cls.DEFAULT_IDLE_RELEASE_S,
+            starvation_age_s=cls.DEFAULT_STARVATION_AGE_S,
+        )
+
     def _can_admit_new(self, req: WaitingRequest, now: float) -> bool:
         if self.cfg.mode == "direct":
             return True

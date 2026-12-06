@@ -84,6 +84,46 @@ class RooflineUCB1Adapter(HeuristicInfraAdapter):
         require_strict = bool(task.get("require_strict_lossless", True))
 
         if kind == ARTIFACT_PATCH_S2:
+            if workload == "agent_gateway":
+                return [
+                    (
+                        "prog_aware_k16_inf16_fifo",
+                        {
+                            "DEFAULT_MODE": "program_aware",
+                            "DEFAULT_MAX_ACTIVE_PROGRAMS": 16,
+                            "DEFAULT_MAX_INFLIGHT_REQUESTS": 16,
+                            "DEFAULT_PRIORITY_RULE": "admitted_fifo",
+                        },
+                    ),
+                    (
+                        "prog_aware_k20_inf16_deep",
+                        {
+                            "DEFAULT_MODE": "program_aware",
+                            "DEFAULT_MAX_ACTIVE_PROGRAMS": 20,
+                            "DEFAULT_MAX_INFLIGHT_REQUESTS": 16,
+                            "DEFAULT_PRIORITY_RULE": "deepest_turn_first",
+                        },
+                    ),
+                    (
+                        "prog_aware_k12_inf12_short",
+                        {
+                            "DEFAULT_MODE": "program_aware",
+                            "DEFAULT_MAX_ACTIVE_PROGRAMS": 12,
+                            "DEFAULT_MAX_INFLIGHT_REQUESTS": 12,
+                            "DEFAULT_PRIORITY_RULE": "shortest_prompt_first",
+                        },
+                    ),
+                    (
+                        "kv_budget_180k_k20_inf16",
+                        {
+                            "DEFAULT_MODE": "kv_budget_aware",
+                            "DEFAULT_MAX_ACTIVE_PROGRAMS": 20,
+                            "DEFAULT_MAX_INFLIGHT_REQUESTS": 16,
+                            "DEFAULT_KV_BUDGET_BYTES": 180_000,
+                            "DEFAULT_PRIORITY_RULE": "deepest_turn_first",
+                        },
+                    ),
+                ]
             menu: List[Tuple[str, Dict[str, Any]]] = [
                 (
                     "decouple_slots_deepest_turn",

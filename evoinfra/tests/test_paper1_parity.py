@@ -182,5 +182,57 @@ class TestParetoHVAndCostLedger(unittest.TestCase):
         self.assertEqual(slm_ledger["gpu0_slm_seconds"], 180.0)
 
 
+class TestExperienceParetoGapsAndGatewaySmoke(unittest.TestCase):
+    def test_experience_surfaces_pareto_gaps_and_already_tried_deltas(self) -> None:
+        from evoinfra.contracts import TrajectoryRecord, VERDICT_OK
+        from evoinfra.memory.experience import build_contrastive_experience
+
+        task = default_task_for_workload("agent_tool", ARTIFACT_PARAM_S1)
+        cand_payload = dict(task.baseline_payload)
+        cand_payload["max_num_seqs"] = 32
+        traj = TrajectoryRecord(
+            trajectory_id="t1",
+            round_id="r000",
+            generation=0,
+            workload="agent_tool",
+            artifact_kind=ARTIFACT_PARAM_S1,
+            state_packet={},
+            adapter_packet={},
+            candidate={"candidate_id": "r000_c00", "payload": cand_payload},
+            gate_result={"passed": True},
+            critique={"verdict": "pass"},
+            verify_result={
+                "metrics": {
+                    "e2e_p99": 2100.0,
+                    "ttft_p99": 380.0,
+                    "throughput_rps": 4.55,
+                    "vram_peak_gb": 67.8,
+                }
+            },
+            reward=0.35,
+            verdict=VERDICT_OK,
+        )
+        exp = build_contrastive_experience([traj], task)
+        self.assertEqual(len(exp["already_tried_deltas"]), 1)
+        self.assertEqual(exp["already_tried_deltas"][0]["delta"], {"max_num_seqs": 32})
+        gap_metrics = [g["metric"] for g in exp["pareto_axis_gaps"]]
+        self.assertIn("vram_peak_gb", gap_metrics)
+
+    def test_gateway_stage1_smoke_and_transparency_ast_guard(self) -> None:
+        from evoinfra.s2_targets.eval_agent_gateway_s2 import run_stage1_smoke
+
+        res_ok = run_stage1_smoke(Path("."))
+        self.assertNotIn("error", res_ok)
+        self.assertEqual(res_ok["metrics"]["smoke_served"], 36)
+
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "evoinfra" / "s2_targets" / "agent_gateway_policy.py"
+            p.parent.mkdir(parents=True)
+            src = Path("evoinfra/s2_targets/agent_gateway_policy.py").read_text(encoding="utf-8")
+            p.write_text("import urllib.request\n" + src, encoding="utf-8")
+            res_bad = run_stage1_smoke(Path(td))
+            self.assertIn("Transparency violation", res_bad.get("error", ""))
+
+
 if __name__ == "__main__":
     unittest.main()
