@@ -133,28 +133,130 @@ class VianetRequestResult:
         return asdict(self)
 
 
+def _origin_url(base_url: str) -> str:
+    """Strip trailing `/v1` from an OpenAI-compatible base URL to reach engine endpoints (`/tokenize`, `/metrics`)."""
+    root = base_url.rstrip("/")
+    if root.endswith("/v1"):
+        root = root[:-3]
+    return root.rstrip("/")
+
+
+def make_remote_token_counter(
+    base_url: str,
+    model: str,
+    api_key: str = "",
+    timeout_s: float = 10.0,
+) -> Callable[[str], int]:
+    """Return a cached exact token counter backed by vLLM/SGLang `POST /tokenize` with graceful fallback."""
+    url = _origin_url(base_url) + "/tokenize"
+    cache: Dict[str, int] = {}
+    remote_ok = [True]
+
+    def _count(text: str) -> int:
+        if not text:
+            return 0
+        if text in cache:
+            return cache[text]
+        if remote_ok[0] and len(text) <= 8192:
+            headers = {"Content-Type": "application/json"}
+            if api_key:
+                headers["Authorization"] = f"Bearer {api_key}"
+            body = json.dumps({"model": model, "prompt": text}, ensure_ascii=False).encode("utf-8")
+            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                cnt = int(data.get("count") or len(data.get("tokens") or []))
+                if cnt > 0:
+                    cache[text] = cnt
+                    return cnt
+            except Exception:
+                remote_ok[0] = False
+        est = _approx_token_count(text)
+        cache[text] = est
+        return est
+
+    return _count
+
+
+def scrape_prefix_cache_hits(base_url: str, timeout_s: float = 5.0) -> Optional[float]:
+    """Read cumulative prefix-cache hit token counter from vLLM/SGLang Prometheus `/metrics`."""
+    if not base_url:
+        return None
+    url = _origin_url(base_url) + "/metrics"
+    try:
+        with urllib.request.urlopen(url, timeout=timeout_s) as resp:
+            text = resp.read().decode("utf-8", errors="ignore")
+    except Exception:
+        return None
+
+    total_hits = 0.0
+    found = False
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if (
+            line.startswith("vllm:prefix_cache_hits_total")
+            or line.startswith("vllm:gpu_prefix_cache_hits_total")
+            or line.startswith("sglang:cached_tokens_total")
+        ):
+            parts = line.split()
+            if len(parts) >= 2:
+                try:
+                    total_hits += float(parts[-1])
+                    found = True
+                except ValueError:
+                    continue
+    return total_hits if found else None
+
+
 def _approx_token_count(text: str) -> int:
-    """Fast deterministic fallback tokenizer (~1 token per whitespace-delimited unit)."""
-    return max(1, len(text.split()))
+    """Fast deterministic fallback tokenizer (~1.35 BPE tokens per whitespace/punct segment)."""
+    if not text:
+        return 0
+    # Split on whitespace and account for subword splitting on hyphen/underscore/digit tags
+    words = text.split()
+    extra = sum(w.count("_") + w.count("-") + w.count("[") for w in words)
+    return max(1, int(round(len(words) * 1.15 + extra * 1.2)))
 
 
-def _build_filler_segment(seed_tag: str, approx_tokens: int) -> str:
-    """Build deterministic non-repeating filler paragraphs so prefix caches don't accidentally collide."""
+def _build_filler_segment(
+    seed_tag: str,
+    approx_tokens: int,
+    token_counter: Optional[Callable[[str], int]] = None,
+) -> Tuple[str, int]:
+    """Build deterministic non-repeating filler paragraphs calibrated to `token_counter`."""
     if approx_tokens <= 0:
-        return ""
+        return "", 0
+    counter = token_counter or _approx_token_count
     unit = f"Record {seed_tag} section telemetry audit benchmark context block verification data line."
-    unit_toks = _approx_token_count(unit)
-    reps = max(1, approx_tokens // unit_toks)
-    # Mix line index periodically to avoid trivial degenerate compression while staying fast
+    unit_toks = max(1, counter(unit))
+    sample_header = f"[SEG-{seed_tag}-000000] "
+    header_toks = max(1, counter(sample_header))
+
     chunk_size = 64
+    tokens_per_chunk = header_toks + unit_toks * chunk_size
+    full_chunks = approx_tokens // tokens_per_chunk
+    rem_tokens = approx_tokens - full_chunks * tokens_per_chunk
+
     lines: List[str] = []
+    actual_toks = 0
     idx = 0
-    while idx < reps:
-        take = min(chunk_size, reps - idx)
+    for _ in range(full_chunks):
+        header = f"[SEG-{seed_tag}-{idx:06d}] "
+        lines.append(header + (" ".join([unit] * chunk_size)))
+        actual_toks += tokens_per_chunk
+        idx += chunk_size
+
+    rem_reps = max(0, (rem_tokens - header_toks) // unit_toks)
+    if rem_reps > 0 or not lines:
+        take = max(1, rem_reps)
         header = f"[SEG-{seed_tag}-{idx:06d}] "
         lines.append(header + (" ".join([unit] * take)))
-        idx += take
-    return "\n".join(lines)
+        actual_toks += header_toks + unit_toks * take
+
+    return "\n".join(lines), actual_toks
 
 
 def build_ladder_samples(
@@ -203,14 +305,17 @@ def build_ladder_samples(
                 seg2 = f"[DOC-{salt}-P2] " + base_seg
                 seg3 = f"[DOC-{salt}-P3] " + base_seg
                 seg4 = f"[DOC-{salt}-P4] " + base_seg
+                seg_tok_total = counter(seg1) + counter(seg2) + counter(seg3) + counter(seg4)
             else:
-                seg1 = _build_filler_segment(f"{salt}_1", quarter)
-                seg2 = _build_filler_segment(f"{salt}_2", quarter)
-                seg3 = _build_filler_segment(f"{salt}_3", quarter)
-                seg4 = _build_filler_segment(f"{salt}_4", max(16, body_budget - 3 * quarter))
+                seg1, t1 = _build_filler_segment(f"{salt}_1", quarter, token_counter=counter)
+                seg2, t2 = _build_filler_segment(f"{salt}_2", quarter, token_counter=counter)
+                seg3, t3 = _build_filler_segment(f"{salt}_3", quarter, token_counter=counter)
+                seg4, t4 = _build_filler_segment(f"{salt}_4", max(16, body_budget - 3 * quarter), token_counter=counter)
+                seg_tok_total = t1 + t2 + t3 + t4
 
             doc_text = seg1 + needle_front + seg2 + needle_mid + seg3 + needle_back + seg4
             doc_hash = hashlib.sha256(doc_text.encode("utf-8")).hexdigest()[:16]
+            needle_tok_total = counter(needle_front) + counter(needle_mid) + counter(needle_back)
 
             if scenario == "follow_up":
                 # Same document, multiple follow-up questions across front/middle/back/cross-segment
@@ -236,7 +341,7 @@ def build_ladder_samples(
                     )
                     ans = [code_front, code_back]
 
-                est_toks = counter(doc_text) + counter(q) + 32
+                est_toks = seg_tok_total + needle_tok_total + counter(q) + 32
                 samples.append(
                     VianetSample(
                         sample_id=f"{scenario}_{rung}_d{doc_idx:02d}_q{p_idx}_{pos}",
@@ -298,6 +403,7 @@ def stream_chat_request(
         method="POST",
     )
 
+    hits_before = scrape_prefix_cache_hits(base_url)
     t0 = time.perf_counter()
     first_any_ms: Optional[float] = None
     first_answer_ms: Optional[float] = None
@@ -305,6 +411,7 @@ def stream_chat_request(
     prompt_tokens = 0
     completion_tokens = 0
     cached_tokens = 0
+    usage_reported_cached = False
 
     try:
         with urllib.request.urlopen(req, timeout=spec.timeout_s) as resp:
@@ -330,8 +437,10 @@ def stream_chat_request(
                     pt_details = usage.get("prompt_tokens_details") or {}
                     if isinstance(pt_details, dict) and "cached_tokens" in pt_details:
                         cached_tokens = int(pt_details["cached_tokens"] or 0)
+                        usage_reported_cached = True
                     elif "prefix_cache_hits" in usage:
                         cached_tokens = int(usage["prefix_cache_hits"] or 0)
+                        usage_reported_cached = True
 
                 choices = evt.get("choices") or []
                 if not choices:
@@ -353,6 +462,10 @@ def stream_chat_request(
                     answer_chunks.append(content_piece)
 
         e2e_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        if not usage_reported_cached and hits_before is not None:
+            hits_after = scrape_prefix_cache_hits(base_url)
+            if hits_after is not None and hits_after >= hits_before:
+                cached_tokens = int(round(hits_after - hits_before))
     except urllib.error.HTTPError as exc:
         err_body = exc.read().decode("utf-8", errors="ignore")[:400]
         status = "oom" if "out of memory" in err_body.lower() else "http_error"

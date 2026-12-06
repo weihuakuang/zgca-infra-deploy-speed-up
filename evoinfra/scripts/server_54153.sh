@@ -135,7 +135,7 @@ cmd_stop_slm() {
 cmd_tunnel() {
   echo "[tunnel] Forwarding local http://127.0.0.1:${LOCAL_FWD_PORT}/v1 -> 54153:127.0.0.1:${SLM_PORT}"
   echo "[tunnel] Press Ctrl-C to close."
-  exec ssh -N -L "127.0.0.1:${LOCAL_FWD_PORT}:127.0.0.1:${SLM_PORT}" -p "$SSH_PORT" "$REMOTE"
+  exec ssh -N -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -L "127.0.0.1:${LOCAL_FWD_PORT}:127.0.0.1:${SLM_PORT}" -p "$SSH_PORT" "$REMOTE"
 }
 
 cmd_check_train_env() {

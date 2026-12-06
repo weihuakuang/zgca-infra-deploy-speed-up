@@ -19,7 +19,9 @@ from evoinfra.vianet.acceptance import (
     VianetRequestResult,
     aggregate_vianet_results,
     build_ladder_samples,
+    make_remote_token_counter,
     render_acceptance_markdown,
+    scrape_prefix_cache_hits,
     stream_chat_request,
     verify_evidence_answer,
 )
@@ -246,6 +248,78 @@ class TestVianetStreamingAndAcceptance(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(len(matched), 2)
         self.assertEqual(missing, [])
+
+    def test_remote_tokenize_and_prometheus_prefix_hits_fallback(self) -> None:
+        state = {"hits": 1000.0}
+
+        class MockVLLMHandler(BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: Any) -> None:
+                return
+
+            def do_GET(self) -> None:
+                if self.path == "/metrics":
+                    body = (
+                        '# TYPE vllm:prefix_cache_hits_total counter\n'
+                        f'vllm:prefix_cache_hits_total{{engine="0",model_name="qwen3-8b"}} {state["hits"]}\n'
+                    ).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/plain")
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+
+            def do_POST(self) -> None:
+                length = int(self.headers.get("Content-Length", "0"))
+                req_data = json.loads(self.rfile.read(length).decode("utf-8"))
+                if self.path == "/tokenize":
+                    # Simulate BPE expansion (~2x whitespace words)
+                    cnt = max(1, len(req_data.get("prompt", "").split()) * 2)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"count": cnt}).encode("utf-8"))
+                    return
+
+                import re
+                user_msg = req_data["messages"][-1]["content"]
+                codes = re.findall(r"EV-(?:FRONT|MID|BACK)-\d+-\d+-[A-Z0-9]+", user_msg)
+                # Increment Prometheus prefix cache hits without returning cached_tokens in SSE usage
+                state["hits"] += 480.0
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                self.wfile.write(
+                    f'data: {json.dumps({"choices": [{"delta": {"content": ", ".join(codes)}}]})}\n\n'.encode("utf-8")
+                )
+                self.wfile.write(
+                    f'data: {json.dumps({"choices": [], "usage": {"prompt_tokens": 512, "completion_tokens": 8}})}\n\n'.encode("utf-8")
+                )
+                self.wfile.write(b"data: [DONE]\n\n")
+                self.wfile.flush()
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), MockVLLMHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            base_url = f"http://127.0.0.1:{port}/v1"
+            counter = make_remote_token_counter(base_url, "qwen3-8b")
+            samples = build_ladder_samples(rungs=(512,), docs_per_rung=1, scenario="follow_up", token_counter=counter)
+            # With remote 2x BPE counter, estimated_input_tokens stays closely calibrated around 512 (not 2x overshoot!)
+            self.assertLessEqual(samples[0].estimated_input_tokens, 620)
+            self.assertGreaterEqual(samples[0].estimated_input_tokens, 420)
+            self.assertEqual(scrape_prefix_cache_hits(base_url), 1000.0)
+
+            spec = VianetAcceptanceSpec(model_name="qwen3-8b", scenario="follow_up", ttft_sla_ms=5000.0)
+            res = stream_chat_request(base_url, samples[0], spec)
+            self.assertEqual(res.status, "ok")
+            self.assertEqual(res.prefix_hit_tokens, 480)
+            self.assertTrue(res.qa_passed)
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":

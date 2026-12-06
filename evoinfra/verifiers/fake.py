@@ -116,17 +116,78 @@ class FakeTwoStageVerifier:
                     e2e = 5940.0 + rng.uniform(-35.0, 35.0) + (offload * 15.0)
                     ttft = 2900.0
                     rps = 13.00 + rng.uniform(-0.05, 0.05)
+            elif task.workload in ("vianet_1m", "vianet_1m_followup"):
+                tp = int(payload.get("tensor_parallel_size", 8))
+                pp = int(payload.get("pipeline_parallel_size", 1))
+                dp = int(payload.get("data_parallel_size", 1))
+                ep = bool(payload.get("enable_expert_parallel", False))
+                blk = int(payload.get("block_size", 32))
+                chunked = bool(payload.get("enable_chunked_prefill", True))
+
+                # 8xH20 (96GB/GPU) GLM-5.3-Flash 306GiB FP8 + 1M KV Roofline simulator
+                vram = round(82.0 * (mem_util / 0.90) - (1.8 if blk >= 64 else 0.0) + rng.uniform(-0.2, 0.2), 2)
+                strict_passed, strict_total = 12, 12
+                if task.workload == "vianet_1m":
+                    # Cold 1M first-read: compute & all-reduce bound (~200k tok/s needed for <=5s)
+                    ttft_ms = 11800.0
+                    if tp == 8 and pp == 1:
+                        ttft_ms *= 0.72
+                    elif pp > 1:
+                        ttft_ms *= 1.18
+                    if batch >= 65536:
+                        ttft_ms *= 0.64
+                    elif batch >= 32768:
+                        ttft_ms *= 0.88
+                    else:
+                        ttft_ms *= 1.25
+                    if ep:
+                        ttft_ms *= 0.86
+                    if blk >= 64:
+                        ttft_ms *= 0.96
+                    if not chunked:
+                        ttft_ms *= 1.15
+                    if offload > 0.0:
+                        ttft_ms += offload * 120.0
+                    if dp > 1:
+                        ttft_ms *= 1.35
+                    ttft_ms = round(ttft_ms + rng.uniform(-35.0, 35.0), 1)
+                else:
+                    # Warm 1M follow-up: exact prefix caching dominates TTFT
+                    if not prefix:
+                        ttft_ms = round(11200.0 + rng.uniform(-50.0, 50.0), 1)
+                    else:
+                        ttft_ms = 2600.0
+                        if blk >= 64:
+                            ttft_ms *= 0.82
+                        if batch >= 65536:
+                            ttft_ms *= 0.78
+                        elif batch >= 32768:
+                            ttft_ms *= 0.90
+                        if ep:
+                            ttft_ms *= 0.92
+                        if offload > 0.0:
+                            ttft_ms += offload * 45.0
+                        ttft_ms = round(ttft_ms + rng.uniform(-25.0, 25.0), 1)
+
+                within_5s = 1.0 if ttft_ms <= 5000.0 else max(0.0, round(1.0 - (ttft_ms - 5000.0) / 7000.0, 3))
+                metrics = {
+                    "ttft_p95_ms": ttft_ms,
+                    "within_5s_valid_rate": within_5s,
+                    "qa_accuracy": 1.0,
+                    "vram_peak_gb": vram,
+                }
             else:
                 e2e = 4188.0 + rng.uniform(-20.0, 20.0)
                 ttft = 1245.0
                 rps = 2.41
 
-            metrics: Dict[str, Any] = {
-                "throughput_rps": round(rps, 2),
-                "ttft_p99": round(ttft, 1),
-                "e2e_p99": round(e2e, 1),
-                "vram_peak_gb": vram,
-            }
+            if task.workload not in ("vianet_1m", "vianet_1m_followup"):
+                metrics = {
+                    "throughput_rps": round(rps, 2),
+                    "ttft_p99": round(ttft, 1),
+                    "e2e_p99": round(e2e, 1),
+                    "vram_peak_gb": vram,
+                }
         else:
             # S2 Patch simulation: parse ADMISSION_HEADROOM if present
             files = payload.get("files") or {}

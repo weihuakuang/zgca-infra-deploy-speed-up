@@ -30,6 +30,7 @@ from evoinfra.vianet.acceptance import (
     VianetRequestResult,
     aggregate_vianet_results,
     build_ladder_samples,
+    make_remote_token_counter,
     render_acceptance_markdown,
     stream_chat_request,
 )
@@ -68,6 +69,12 @@ def run_vianet_benchmark(
     scenarios = [spec.scenario] if mode == "ladder" else ["first_read", "follow_up"]
     all_summaries: Dict[str, Any] = {"mode": mode, "hardware_profile": hardware_profile, "roofline_budget": budget, "scenarios": {}}
 
+    token_counter = (
+        make_remote_token_counter(base_url, spec.model_name, api_key=api_key)
+        if (not dry_run and base_url)
+        else None
+    )
+
     for sc in scenarios:
         sc_spec = VianetAcceptanceSpec(**{**spec.to_dict(), "scenario": sc})
         samples = build_ladder_samples(
@@ -75,6 +82,7 @@ def run_vianet_benchmark(
             docs_per_rung=docs_per_rung,
             scenario=sc,
             split="accept" if mode == "dual" else "tune",
+            token_counter=token_counter,
         )
         records: List[VianetRequestResult] = []
         t_start = time.monotonic()

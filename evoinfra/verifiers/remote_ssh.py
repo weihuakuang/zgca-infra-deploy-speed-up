@@ -58,6 +58,10 @@ class RemoteSSHVerifier:
             "BatchMode=yes",
             "-o",
             "ConnectTimeout=15",
+            "-o",
+            "ServerAliveInterval=30",
+            "-o",
+            "ServerAliveCountMax=6",
         ]
         if srv.ssh_key:
             cmd.extend(["-i", srv.ssh_key])

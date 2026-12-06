@@ -40,6 +40,117 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+_S1_KNOB_SCHEMAS: Dict[str, Dict[str, Any]] = {
+    "block_size": {"type": "integer", "enum": [16, 32, 64, 128]},
+    "max_num_seqs": {"type": "integer", "enum": [8, 16, 24, 32, 48, 64, 96, 128]},
+    "max_num_batched_tokens": {"type": "integer", "enum": [4096, 8192, 16384, 32768, 65536]},
+    "gpu_memory_utilization": {"type": "number", "enum": [0.75, 0.78, 0.80, 0.82, 0.85, 0.88, 0.90]},
+    "enable_prefix_caching": {"type": "boolean"},
+    "enable_chunked_prefill": {"type": "boolean"},
+    "enable_expert_parallel": {"type": "boolean"},
+    "kv_offloading_size_gib": {"type": "number", "enum": [0.0, 8.0, 16.0]},
+    "tensor_parallel_size": {"type": "integer", "enum": [1, 2, 4, 8]},
+    "pipeline_parallel_size": {"type": "integer", "enum": [1, 2, 4]},
+    "data_parallel_size": {"type": "integer", "enum": [1, 2, 4]},
+}
+
+
+def build_steer_json_schema(state: StatePacket) -> Dict[str, Any]:
+    """Dynamically bind Typed Action DSL JSON Schema to the task's legal knobs/whitelist."""
+    artifact_kind = str(state.task.get("artifact_kind") or "param_s1")
+    allowed_knobs = [str(k) for k in (state.task.get("allowed_knobs") or [])]
+    whitelist_paths = [str(p) for p in (state.task.get("whitelist_paths") or [])]
+    workload = str(state.task.get("workload") or "")
+    require_strict = bool(state.task.get("require_strict_lossless", True))
+
+    scope_enum = allowed_knobs if artifact_kind == "param_s1" and allowed_knobs else whitelist_paths
+    edit_scope_items: Dict[str, Any] = {"type": "string"}
+    if scope_enum:
+        edit_scope_items["enum"] = scope_enum
+
+    if artifact_kind == "param_s1" and allowed_knobs:
+        delta_props: Dict[str, Any] = {}
+        for knob in allowed_knobs:
+            spec = dict(_S1_KNOB_SCHEMAS.get(knob, {"type": ["number", "integer", "boolean", "string"]}))
+            if knob == "max_num_batched_tokens" and require_strict and not workload.startswith("vianet_1m"):
+                spec = {"type": "integer", "enum": [4096, 8192]}
+            delta_props[knob] = spec
+        proposed_delta_schema: Dict[str, Any] = {
+            "type": "object",
+            "properties": delta_props,
+            "additionalProperties": False,
+        }
+    else:
+        proposed_delta_schema = {"type": "object"}
+
+    return {
+        "type": "object",
+        "properties": {
+            "bottleneck_type": {
+                "type": "string",
+                "enum": [
+                    "kv_capacity",
+                    "prefill_compute",
+                    "decode_bw",
+                    "pcie_offload",
+                    "scheduler_queue",
+                    "strict_boundary",
+                ],
+            },
+            "bottleneck_diagnosis": {"type": "string"},
+            "roofline_note": {"type": "string"},
+            "residual_hypothesis": {"type": "string"},
+            "proposed_delta": proposed_delta_schema,
+            "hard_guardrails": {"type": "array", "items": {"type": "string"}},
+            "edit_scope": {"type": "array", "items": edit_scope_items},
+            "recommended_executor": {
+                "type": "string",
+                "enum": ["direct_apply", "codex", "agy", "auto"],
+            },
+            "confidence": {"type": "number"},
+        },
+        "required": [
+            "bottleneck_type",
+            "bottleneck_diagnosis",
+            "residual_hypothesis",
+            "proposed_delta",
+            "hard_guardrails",
+            "edit_scope",
+            "recommended_executor",
+            "confidence",
+        ],
+        "additionalProperties": False,
+    }
+
+
+def build_critique_json_schema() -> Dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {
+            "verdict": {"type": "string", "enum": [CRITIQUE_PASS, CRITIQUE_REVISE, CRITIQUE_REJECT]},
+            "win_prob": {"type": "number"},
+            "risk_flags": {"type": "array", "items": {"type": "string"}},
+            "feedback": {"type": "string"},
+        },
+        "required": ["verdict", "win_prob", "risk_flags", "feedback"],
+        "additionalProperties": False,
+    }
+
+
+def build_distill_json_schema() -> Dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {
+            "kind": {"type": "string", "enum": ["confirmed_gain", "failure_mode", "guardrail", "refuted"]},
+            "condition": {"type": "string"},
+            "rule": {"type": "string"},
+            "confidence": {"type": "number"},
+        },
+        "required": ["kind", "condition", "rule", "confidence"],
+        "additionalProperties": False,
+    }
+
+
 class SLMHttpAdapter:
     """Calls a local Qwen3.5-4B / 9B OpenAI-compatible server for Steer / Critique / Distill."""
 
@@ -57,6 +168,7 @@ class SLMHttpAdapter:
         role: str,
         round_id: str,
         candidate_id: str = "",
+        json_schema: Optional[Dict[str, Any]] = None,
     ) -> Tuple[Dict[str, Any], str, CostEntry]:
         url = self.cfg.base_url.rstrip("/") + "/chat/completions"
         api_key = os.environ.get(self.cfg.api_key_env, "EMPTY")
@@ -71,22 +183,40 @@ class SLMHttpAdapter:
         }
         if getattr(self.cfg, "disable_thinking", True):
             body["chat_template_kwargs"] = {"enable_thinking": False}
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(body).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-            method="POST",
-        )
+        use_guided = bool(getattr(self.cfg, "use_guided_json", True)) and bool(json_schema)
+        if use_guided:
+            body["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {"name": f"evodeploy_{role}", "strict": True, "schema": json_schema},
+            }
+
+        def _post(payload_body: Dict[str, Any]) -> Dict[str, Any]:
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload_body).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {api_key}",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=self.cfg.timeout_s) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+
         t0 = time.monotonic()
         raw_content = ""
         prompt_toks = 0
         comp_toks = 0
         try:
-            with urllib.request.urlopen(req, timeout=self.cfg.timeout_s) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+            try:
+                data = _post(body)
+            except urllib.error.HTTPError as exc:
+                if use_guided and exc.code in (400, 422):
+                    # Graceful fallback for servers that do not support json_schema response_format
+                    body.pop("response_format", None)
+                    data = _post(body)
+                else:
+                    raise
             choices = data.get("choices") or []
             if choices:
                 msg = choices[0].get("message") or {}
@@ -116,7 +246,13 @@ class SLMHttpAdapter:
     def steer(self, state: StatePacket) -> Tuple[InfraAdapterPacket, CostEntry]:
         round_id = f"r{state.round_idx:03d}"
         sys_p, user_p = build_steer_messages(state)
-        parsed, raw, cost = self._chat_json(sys_p, user_p, role="slm_steer", round_id=round_id)
+        parsed, raw, cost = self._chat_json(
+            sys_p,
+            user_p,
+            role="slm_steer",
+            round_id=round_id,
+            json_schema=build_steer_json_schema(state),
+        )
         raw_delta = parsed.get("proposed_delta") if isinstance(parsed.get("proposed_delta"), dict) else {}
         allowed_knobs = set(state.task.get("allowed_knobs") or [])
         if state.task.get("artifact_kind") == "param_s1" and allowed_knobs:
@@ -155,6 +291,7 @@ class SLMHttpAdapter:
             role="slm_critique",
             round_id=candidate.round_id,
             candidate_id=candidate.candidate_id,
+            json_schema=build_critique_json_schema(),
         )
         verdict = str(parsed.get("verdict", CRITIQUE_PASS)).lower()
         if verdict not in (CRITIQUE_PASS, CRITIQUE_REVISE, CRITIQUE_REJECT):
@@ -187,6 +324,7 @@ class SLMHttpAdapter:
             role="slm_distill",
             round_id=candidate.round_id,
             candidate_id=candidate.candidate_id,
+            json_schema=build_distill_json_schema(),
         )
         if not parsed or "rule" not in parsed:
             return None, cost

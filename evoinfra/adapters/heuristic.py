@@ -85,6 +85,37 @@ class HeuristicInfraAdapter:
                 hyp = "Increase batched tokens to 16384 and seqs to 128 to reduce E2E p99 when strict is relaxed."
                 exp = {"e2e_p99_pct": -17.0, "vram_peak_gb_pct": 0.5}
                 diag = "Chunked prefill / decode batching bottleneck at C=64."
+        elif workload in ("vianet_1m", "vianet_1m_followup"):
+            guardrails = list(state.hard_guardrails)
+            guardrails.append("Keep tensor_parallel_size=8, pipeline_parallel_size=1 on 8xH20 1M to avoid PP bubbles.")
+            if workload == "vianet_1m_followup":
+                guardrails.append("Keep enable_prefix_caching=True on vianet_1m_followup.")
+                delta = {
+                    "tensor_parallel_size": 8,
+                    "pipeline_parallel_size": 1,
+                    "data_parallel_size": 1,
+                    "max_num_batched_tokens": 65536 if state.round_idx >= 1 else 32768,
+                    "block_size": 64,
+                    "enable_prefix_caching": True,
+                    "gpu_memory_utilization": 0.88,
+                }
+                hyp = "Use TP=8 + exact prefix caching + block_size=64 + large prefill budget to cut 1M follow-up TTFT well below 5s."
+                exp = {"ttft_p95_ms_pct": -70.0, "vram_peak_gb_pct": -3.0}
+                diag = "Warm 1M follow-up is prefix-lookup and suffix-prefill bound."
+            else:
+                # Deterministic Roofline rule: raise prefill chunk budget & block size, keep TP=8/PP=1 (does not toggle EP)
+                delta = {
+                    "tensor_parallel_size": 8,
+                    "pipeline_parallel_size": 1,
+                    "data_parallel_size": 1,
+                    "max_num_batched_tokens": 65536 if state.round_idx >= 1 else 32768,
+                    "block_size": 64,
+                    "enable_chunked_prefill": True,
+                    "gpu_memory_utilization": 0.88,
+                }
+                hyp = "Roofline rule: maximize chunked prefill token budget (65536) and block_size=64 under TP=8/PP=1 to reduce cold 1M TTFT."
+                exp = {"ttft_p95_ms_pct": -45.0, "vram_peak_gb_pct": -3.0}
+                diag = "Cold 1M first-read requires >=200k tok/s single-request prefill throughput."
         else:
             delta = {"gpu_memory_utilization": 0.78, "max_num_seqs": max(16, int(anchor.get("max_num_seqs", 16)))}
             hyp = "Trim KV headroom to 0.78 on long_context to save ~7.7% VRAM without latency regression."
@@ -148,7 +179,8 @@ class HeuristicInfraAdapter:
                 ),
             )
 
-        if state.task.get("require_strict_lossless", True):
+        workload = state.task.get("workload", "")
+        if state.task.get("require_strict_lossless", True) and not workload.startswith("vianet_1m"):
             batch = int(payload.get("max_num_batched_tokens", 8192))
             if batch > 8192:
                 flags.append("strict_batch_boundary")
@@ -156,6 +188,16 @@ class HeuristicInfraAdapter:
                     f"max_num_batched_tokens={batch} exceeds verified strict-lossless boundary 8192; set <=8192."
                 )
                 win_prob = 0.15
+
+        if workload.startswith("vianet_1m"):
+            if int(payload.get("pipeline_parallel_size", 1)) > 1:
+                flags.append("pp_bubble_on_1m_ttft")
+                feedback_parts.append("pipeline_parallel_size>1 adds stage bubble latency on 1M TTFT; use TP=8, PP=1.")
+                win_prob = min(win_prob, 0.20)
+            if workload == "vianet_1m_followup" and payload.get("enable_prefix_caching") is False:
+                flags.append("prefix_cache_disabled_on_vianet_followup")
+                feedback_parts.append("vianet_1m_followup requires enable_prefix_caching=True.")
+                win_prob = 0.05
 
         if state.task.get("workload") == "agent_tool" and payload.get("enable_prefix_caching") is False:
             flags.append("prefix_cache_disabled_on_agent_tool")
