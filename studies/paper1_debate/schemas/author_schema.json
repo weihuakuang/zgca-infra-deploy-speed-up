@@ -1,0 +1,106 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "core_thesis": {
+      "type": "string"
+    },
+    "non_negotiable_stance": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "problem_formulation": {
+      "type": "string"
+    },
+    "positioning_guidance": {
+      "type": "string"
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "known_boundaries": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "responses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "attack_id": {
+            "type": "string"
+          },
+          "judgment": {
+            "type": "string",
+            "enum": [
+              "valid_core",
+              "scope_misunderstanding",
+              "nitpick_or_moving_goalpost"
+            ]
+          },
+          "stance_action": {
+            "type": "string",
+            "enum": [
+              "accept_and_revise",
+              "hold_ground_and_clarify",
+              "hold_ground_and_preempt_in_text",
+              "kill_or_pivot"
+            ]
+          },
+          "response": {
+            "type": "string"
+          },
+          "revision_made": {
+            "type": "string"
+          },
+          "main_text_target_section": {
+            "type": "string"
+          },
+          "main_text_hook": {
+            "type": "string"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "attack_id",
+          "judgment",
+          "stance_action",
+          "response",
+          "revision_made",
+          "main_text_target_section",
+          "main_text_hook",
+          "evidence_refs"
+        ]
+      }
+    }
+  },
+  "required": [
+    "core_thesis",
+    "non_negotiable_stance",
+    "problem_formulation",
+    "positioning_guidance",
+    "claims",
+    "modules",
+    "known_boundaries",
+    "responses"
+  ]
+}

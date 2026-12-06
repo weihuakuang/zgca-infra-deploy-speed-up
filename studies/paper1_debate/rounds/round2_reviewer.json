@@ -1,0 +1,73 @@
+{
+  "score": 3,
+  "verdict": "REJECT",
+  "summary": "The revision resolves the universal correctness overclaim by restricting G_strict to audited greedy replay within declared engine/model envelopes. The reported pilots cover six neighboring S1 configurations, a free-chat steering regression, and two rounds of S2 feasibility. They leave the central acceptance questions open. Joint search could benefit from a larger search space or a weak staging policy, typed steering could benefit entirely from avoiding malformed proposals, and hard pruning could save GPU time while degrading the final frontier. The proposed controls still need results, and several require sharper protocols before those results can support causal claims.",
+  "resolved_attack_ids": [
+    "ATK-6"
+  ],
+  "open_attacks": [
+    {
+      "id": "ATK-1",
+      "severity": "major",
+      "frequency": "recurring",
+      "attack": "A win over S2-only and one S1→S2 schedule would show an advantage over those policies while leaving S1–S2 interaction untested.",
+      "why_unresolved": "A one-way schedule can lock in the wrong S1 configuration or spend too much budget before S2 starts. The six-point pilot cannot establish saturation, and a finite-budget SMAC3/TPE run can establish only the best frontier found under that budget. Compare against a tuned alternating search or reverse staging and cross-evaluate frozen S1 configurations and S2 patches to show where the interaction changes the frontier.",
+      "suggested_resolution": "experiment_needed",
+      "suggested_target_section": "Section 2 (Problem Motivation) and Section 6 (Joint Search Ablations)"
+    },
+    {
+      "id": "ATK-2",
+      "severity": "fatal",
+      "frequency": "recurring",
+      "attack": "The systems novelty still depends on a measured mechanism advantage over credible deployment-aware evolutionary search.",
+      "why_unresolved": "Shared anchors, gates, and telemetry leave proposal models, candidate fan-out, and feedback consumption as plausible explanations for a win over matched OpenEvolve. Report what is matched and expose remaining differences. The M3 factorial should hold the search loop fixed, report the memory × recombination interaction, and include ordinary recombination over the same sub-edit representation. Otherwise a HERO gain can be explained by finer edit granularity alone, leaving the venue-level contribution unclear.",
+      "suggested_resolution": "experiment_needed",
+      "suggested_target_section": "Section 5 (Main Results, Table 2) and Section 6 (Memory and Recombination Ablations, Table 4)"
+    },
+    {
+      "id": "ATK-3",
+      "severity": "major",
+      "frequency": "recurring",
+      "attack": "Attempt-level validity and end-to-end hypervolume answer different questions from whether the SLM chooses better legal actions.",
+      "why_unresolved": "The free-chat pilot leaves constrained decoding, prompt changes, retries, and semantic choices entangled. The heuristic is specified by its access privileges, so a weak selection policy could still manufacture a steering win. Freeze a competitive typed heuristic and compare the same SLM checkpoint with and without constrained decoding under matched feedback and retry rules. Pair the end-to-end cost curves with a same-state comparison of legal proposals to test decision quality directly.",
+      "suggested_resolution": "experiment_needed",
+      "suggested_target_section": "Section 3.2 (Typed Action DSL) and Section 6 (Heuristic-Only Controls, Table 4)"
+    },
+    {
+      "id": "ATK-4",
+      "severity": "major",
+      "frequency": "recurring",
+      "attack": "Common budget caps leave equal-cost and equal-time claims unverified.",
+      "why_unresolved": "Arms can stop on different caps and consume different amounts of GPU reservation, API tokens, and evaluation time. The rebuttal leaves dedicated versus co-located SLM accounting open and permits equivalent parallel workers without defining which concurrency limits apply to them. Fix the allocation rules and prices up front, identify the binding cap in each run, and publish realized resource ledgers and anytime frontiers at common budget checkpoints. Specify how shadow-audit costs and verifier access are charged.",
+      "suggested_resolution": "defend_in_main_text",
+      "suggested_target_section": "Section 4 (Experimental Protocol and Full-Stack Cost Accounting) and Section 5 (Figure 4)"
+    },
+    {
+      "id": "ATK-5",
+      "severity": "major",
+      "frequency": "recurring",
+      "attack": "The proposed Critique audit still overstates its statistical guarantee and leaves the trajectory decision rule underspecified.",
+      "why_unresolved": "A ratio of Horvitz–Thompson totals is generally not exactly unbiased. The audit must give every eligible candidate known positive full-replay inclusion probability, including Critique accepts later eliminated by smoke. Specify uncertainty for rare improving candidates and observations dependent within optimizer runs, including what happens when the estimated denominator is zero. Predefine a meaningful trajectory degradation margin and assess the 40% savings target alongside final frontier quality at matched budgets. Finite-budget soft ranking can leave valuable candidates unevaluated as well.",
+      "suggested_resolution": "experiment_needed",
+      "suggested_target_section": "Section 3.4 (Verification Funnel) and Section 6 (Critique Shadow Audit and Trajectory Ceiling, Table 4)"
+    },
+    {
+      "id": "ATK-7",
+      "severity": "major",
+      "frequency": "recurring",
+      "attack": "The throughput axis may be constant by construction or sensitive to an unspecified replay endpoint.",
+      "why_unresolved": "At fixed arrivals with mandatory complete delivery, counting completions over a common window that contains all completions yields identical throughput. Dividing by time to last completion yields a drain-sensitive measure. Freeze the denominator, drain and deadline rules, objective scaling, and handling of infeasible or empty frontiers before seeing results. Show raw operating slices so readers can identify which objective generates the hypervolume gain.",
+      "suggested_resolution": "defend_in_main_text",
+      "suggested_target_section": "Section 4.2 (Performance Metrics and Pareto Evaluation) and Section 5 (Table 2)"
+    },
+    {
+      "id": "ATK-8",
+      "severity": "major",
+      "frequency": "recurring",
+      "attack": "The transfer protocol still permits template leakage and target-specific tuning through adapters.",
+      "why_unresolved": "Template stratification can preserve related templates across splits. Require disjoint template families where template transfer is claimed, lock the combined tuple and adapter acceptance rules before scoring, and specify which target traces the optimizer can see before final holdout evaluation. Publish paired outcomes for every optimizer run and tuple. Three-run ranges support a descriptive transfer claim, and session bootstrap intervals can understate replay uncertainty when sessions share queues and batching.",
+      "suggested_resolution": "experiment_needed",
+      "suggested_target_section": "Section 4.3 (Holdout Transfer Protocol and Statistical Analysis) and Section 5 (Table 3)"
+    }
+  ]
+}

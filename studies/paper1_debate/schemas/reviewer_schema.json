@@ -1,0 +1,90 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "score": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "STRONG_REJECT",
+        "REJECT",
+        "BORDERLINE",
+        "READY"
+      ]
+    },
+    "summary": {
+      "type": "string"
+    },
+    "resolved_attack_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "open_attacks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "fatal",
+              "major",
+              "minor"
+            ]
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "recurring",
+              "occasional"
+            ]
+          },
+          "attack": {
+            "type": "string"
+          },
+          "why_unresolved": {
+            "type": "string"
+          },
+          "suggested_resolution": {
+            "type": "string",
+            "enum": [
+              "kill_or_pivot",
+              "experiment_needed",
+              "defend_in_main_text",
+              "scope_narrowed"
+            ]
+          },
+          "suggested_target_section": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "severity",
+          "frequency",
+          "attack",
+          "why_unresolved",
+          "suggested_resolution",
+          "suggested_target_section"
+        ]
+      }
+    }
+  },
+  "required": [
+    "score",
+    "verdict",
+    "summary",
+    "resolved_attack_ids",
+    "open_attacks"
+  ]
+}

@@ -1,0 +1,785 @@
+{
+  "project": "EvoDeploy",
+  "modality": "hybrid",
+  "defaults": {
+    "studies_root": "./studies",
+    "benchmark_adapter": "builtin:jsonl",
+    "runner_adapter": "builtin:mock",
+    "max_study_tokens": 2000000,
+    "max_gpu_hours": 10.0,
+    "eval_protocol": {
+      "harness": "evodeploy-v1.0 (pkg: evoinfra/)",
+      "tools_allowed": [
+        "local_slm_vllm_guided_json",
+        "frontier_coding_agent_cli",
+        "worktree_static_gate",
+        "isolated_gpu_verifier"
+      ],
+      "network_access": "frontier_api_only_no_web_retrieval",
+      "stopping_criteria": {
+        "max_wall_clock_hours": 10.0,
+        "max_gpu_hours_per_task": 10.0,
+        "convergence_patience_rounds": 8
+      },
+      "decode_config": {
+        "target_serving_temperature": 0.0,
+        "strict_lossless": true,
+        "vllm_batch_invariant": 1,
+        "seeds": [
+          0,
+          1,
+          2
+        ]
+      },
+      "env_digest": "54153-2xA100-80GB-vLLM-0.30.0-Qwen3-8B-ms"
+    }
+  },
+  "benchmark_audit": {
+    "lifecycle_stage": "v1.0_dev_frozen_holdout_isolated",
+    "contamination_mitigation": "Session-ID disjoint dev/holdout split; cross-custody holdout seeds; closed-book execution without web retrieval.",
+    "criteria_7": {
+      "challenging": "Covers S1 saturation plateau (0.8% spread on agent_tool) requiring S2 middleware code evolution across burst, tool_wait, long-context, and MoE offloading.",
+      "natural": "Grounded in real BurstGPT timestamps, tau-bench/SWE-bench multi-turn traces, LongBench v2/RULER, and enterprise SenseTime/Vianet constraints.",
+      "discriminative": "Separates default engines, S1 grid/SMAC tuning, unconstrained coding agents, vanilla OpenEvolve, and EvoDeploy across equal wall-clock and equal dollar cost.",
+      "easy_to_run": "Unified bench/ replay harness + isolated git worktree verifier on standard A100/H20/H100 GPUs.",
+      "easy_to_verify": "Deterministic per-token greedy strict_lossless check + KV recovery checksum + silent-truncation guard.",
+      "interpretable": "Decomposes TTFT/TPOT/ITL/E2E, VRAM peak, prefix hit rate, PCIe bytes, and structured failure verdicts (OOM, strict_fail, timeout, syntax).",
+      "durable": "Parameterized traces, cross-engine adapters (vLLM/SGLang/llama.cpp), and holdout arrival-seed re-sampling."
+    }
+  },
+  "calibration": {
+    "bands": [
+      {
+        "benchmark": "evodeploy_agent_tool",
+        "sub_slice": "all",
+        "arm_pattern": "baseline_vllm_default",
+        "metric": "e2e_p99_ms",
+        "expected_low": 3200.0,
+        "expected_high": 3600.0,
+        "source_paper": "54153 frozen baseline v1.1 (Qwen3-8B, A100-80GB, vLLM 0.30.0, seqs=16, block=64, batch=8192, mem=0.85)",
+        "note": "Observed 3405.0 ms E2E p99, 1976.0 ms TTFT p99, 68.10 GB VRAM peak, 60/60 strict pass."
+      },
+      {
+        "benchmark": "evodeploy_agent_tool",
+        "sub_slice": "all",
+        "arm_pattern": "codex_only_s1",
+        "metric": "e2e_p99_ms",
+        "expected_low": 2050.0,
+        "expected_high": 2250.0,
+        "source_paper": "54153 Case 1 large_only baseline (3 rounds, 205.6s GPU1)",
+        "note": "Observed 2112.2 ms E2E p99 (-38.0%), 67.34 GB VRAM (-1.1%)."
+      },
+      {
+        "benchmark": "infrathon_lmcache_full155",
+        "sub_slice": "all",
+        "arm_pattern": "official_seed_v001",
+        "metric": "public_aggregate_gbps",
+        "expected_low": 41.0,
+        "expected_high": 47.0,
+        "source_paper": "Infrathon lmcache-paged-kv-block-transfer-h100-v1-seed (155 cases x 3 trials on A100-80GB, CUDA 12.8)",
+        "note": "Observed v001=43.95 GB/s aggregate (device=461.37, host=25.05, overlap=5.42); EvoDeploy v006=62.71 (+42.7%, overlap=14.00)."
+      },
+      {
+        "benchmark": "infrathon_agent_gateway_serverbench",
+        "sub_slice": "all",
+        "arm_pattern": "direct_passthrough",
+        "metric": "valid_steps_per_min",
+        "expected_low": 240.0,
+        "expected_high": 330.0,
+        "source_paper": "Fixed vLLM 0.30.0 Qwen3-8B (mem=0.32, 48x4 heterogeneous multi-turn coding sessions, disjoint seeds)",
+        "note": "Observed Direct=312.74 valid_steps/min ($0.1688/$); EvoDeploy S2 R1/R5=574.81/563.54 (1.84x/1.80x) and $4.2193/$ (25.0x)."
+      },
+      {
+        "benchmark": "inferencebench_scenario_c",
+        "sub_slice": "all",
+        "arm_pattern": "vllm_default",
+        "metric": "geomean_request_throughput_rps",
+        "expected_low": 1.78,
+        "expected_high": 1.92,
+        "source_paper": "InferenceBench Scenario C (1024/1024, burst/poisson/constant, Qwen3-8B, A100-80GB, vLLM 0.30.0)",
+        "note": "Observed Default=1.8429 req/s; EvoDeploy BF16 lossless=1.8552 (+0.67%, wins all 3 profiles); FP8 KV=1.8840 (+2.23%)."
+      }
+    ],
+    "required_subslices": {
+      "evodeploy_suite": [
+        {
+          "name": "agent_tool_wait coverage",
+          "match_in": "regime",
+          "token": "agent_tool",
+          "applies_when_any_token": "",
+          "reason": "Must test multi-turn tool_wait KV retention/offload trade-offs beyond single-turn serving."
+        },
+        {
+          "name": "moe_offload coverage",
+          "match_in": "regime",
+          "token": "moe",
+          "applies_when_any_token": "",
+          "reason": "Must test cross-architecture generalization from dense models to sparse MoE under VRAM pressure."
+        }
+      ]
+    }
+  },
+  "predictions": [
+    {
+      "prediction_id": "PRED-M2-DSL",
+      "module": "M2: Grammar-Constrained Typed Action DSL (guided_json)",
+      "target_arm": "evodeploy-guided-dsl",
+      "ref_arm": "evodeploy-chat-json-4b",
+      "expected_bad_gain_min": 0.25,
+      "max_canary_regression": 0.01,
+      "expected_subslice_gains": {
+        "agent_tool": {
+          "min_delta": 0.25
+        }
+      },
+      "expected_probe_deltas": {
+        "dsl_valid_rate": {
+          "direction": "up",
+          "min_delta": 0.25
+        },
+        "hallucinated_knob_rate": {
+          "direction": "down",
+          "min_delta": 0.15
+        }
+      },
+      "max_cost_overhead_ratio": 0.05,
+      "rationale": "Dynamic guided_json grammar bound to allowed_knobs/whitelist eliminates zero-shot 4B field hallucinations and recovers guidance quality without weight fine-tuning."
+    },
+    {
+      "prediction_id": "PRED-M4-FUNNEL",
+      "module": "M4: Hybrid 0-GPU Critique + 25s Smoke Funnel",
+      "target_arm": "evodeploy-full",
+      "ref_arm": "evodeploy-no-funnel",
+      "expected_bad_gain_min": 0.05,
+      "max_canary_regression": 0.02,
+      "expected_subslice_gains": {
+        "agent_tool": {
+          "min_delta": 0.05
+        }
+      },
+      "expected_probe_deltas": {
+        "gpu_seconds_saved_ratio": {
+          "direction": "up",
+          "min_delta": 0.4
+        },
+        "false_reject_rate": {
+          "direction": "down",
+          "min_delta": 0.0
+        }
+      },
+      "max_cost_overhead_ratio": -0.3,
+      "rationale": "StaticGate + 0-GPU memory-grounded Critique + 25s smoke test prunes broken/dominated S2 patches before full GPU replay, cutting GPU-s by >=40%."
+    },
+    {
+      "prediction_id": "PRED-M3-HERO",
+      "module": "M3: Non-Parametric Hardware Memory + HERO Sub-Edit Recombination",
+      "target_arm": "evodeploy-full",
+      "ref_arm": "openevolve-vanilla",
+      "expected_bad_gain_min": 0.1,
+      "max_canary_regression": 0.02,
+      "expected_subslice_gains": {
+        "agent_tool": {
+          "min_delta": 0.08
+        }
+      },
+      "expected_probe_deltas": {
+        "pareto_hypervolume": {
+          "direction": "up",
+          "min_delta": 0.1
+        }
+      },
+      "max_cost_overhead_ratio": 0.1,
+      "rationale": "Contrastive hardware memory + HERO sub-edit recombination avoids weakest-link regressions in multi-edit S2 patches and outperforms vanilla OpenEvolve / pure S1 tuning."
+    }
+  ],
+  "experiments": {},
+  "venue_landscape": {
+    "domain": "Autonomous AI Deployment & LLM Serving Systems Optimization",
+    "window_months": 12,
+    "target_venues": [
+      "MLSys 2027",
+      "OSDI 2027",
+      "SOSP 2027",
+      "NeurIPS 2026/2027"
+    ],
+    "venues_checked": [
+      {
+        "venue": "MLSys / Systems arXiv Wave (2026.05–2026.12)",
+        "stage": "public_submissions",
+        "crowding": "high",
+        "typical_workload": "2+ model families (Dense + MoE), 2+ engines (vLLM + SGLang), equal wall-clock & equal dollar-cost curves, 3+ seeds, strict correctness/integrity gates, leave-one-out ablations",
+        "high_score_preferences": [
+          "Equal GPU-s and API-$ cost accounting",
+          "Deterministic lossless/anti-hacking verification",
+          "Clear isolation of harness/search vs model training gains",
+          "Mechanistic case study of evolved system policies"
+        ],
+        "common_rejection_reasons": [
+          "Single-model or single-engine evaluation",
+          "Conflating extra local SLM GPU cost as 'free'",
+          "Missing strong non-agentic search baselines (SMAC/TPE) and trivial heuristic-only baselines",
+          "Over-claiming zero-shot SLM accuracy without auditing critique false-reject rates",
+          "Confusion with runtime serving systems (e.g., MIT/Berkeley Evolving Infra)"
+        ]
+      }
+    ],
+    "positioning_guidance": "Position EvoDeploy for MLSys/OSDI/SOSP/NeurIPS as a training-free, zero-invasion systems harness whose scientific contribution lies in diagnosing failure modes of naive LLM/SLM deployment loops (local S1 saturation, free-chat SLM misguidance, weakest-link multi-edit collapse, restart-dominated GPU waste) and providing causally decoupled, pre-registered mechanisms that beat parity-locked deployment-aware baselines under full-stack resource parity. Explicitly separate Paper 1 from: (1) RL-trained analysis models (Google LMSysDojo — Paper 3 InfraWM territory); (2) handcrafted discrete-event cluster simulators (KAIST A2Optimizer); (3) invasive engine rewrites or bespoke compiled stacks (RSInfer, uSmith, WeaveLayer); (4) hand-engineered adaptive runtime engines (MIT/Berkeley Evolving Infra); and (5) parity-locked deployment-aware evolutionary search (openevolve-deploy-matched with identical Codex executor, fan-out, EVOLVE-BLOCK anchors, StaticGate, verifier, telemetry, and budget). Maintain strict epistemic discipline throughout: present 2xA100-80GB pilot runs strictly as diagnostic motivation/feasibility; state C1-C4 numeric targets explicitly as pre-registered hypotheses governed by Kill Criteria 1-3; narrow correctness to an audited trace-level greedy lossless contract within declared invariant envelopes (with baseline determinism parity); prevent constant-throughput artifacts by evaluating SLA-compliant goodput over a steady-state window alongside full-drain lossless completion, queueing-inclusive E2E/TTFT p99, NVML peak VRAM, fixed pre-registered HV scaling/nadir, C-metric coverage, and raw operating slices; lock single-topology 2xA100 dual-cap parity with binding-cap ledgers and anytime curves; isolate HERO from edit granularity via a fixed-loop sub-edit 2x2 factorial; use consistent stratified ratio-IPW auditing with a 2% trajectory margin; and frame 3-run disjoint-template-family transfer explicitly as descriptive transfer evidence with time-block replay CIs."
+  },
+  "story": {
+    "problem_formulation": "Given a frozen foundation model, fixed 2xA100-80GB hardware topology, and an offered-load serving trace W (specifying exact arrival timestamps t_arrive, multi-turn session dependencies, agentic tool_wait pauses, long-context prefill/decode sequences, and MoE memory pressure), find a joint middleware deployment configuration x in S1 x S2—where S1 denotes upstream engine knobs and S2 denotes whitelisted EVOLVE-BLOCK middleware code patches (request scheduling, KV retention/offload, bandwidth-adaptive MoE offload)—that maximizes the 3-objective Pareto frontier over: (1) SLA-compliant goodput (completed output tokens/s from requests meeting pre-registered per-workload TTFT/TPOT deadlines within the fixed steady-state window [t_warm, t_arr_end], while all requests still execute to 100% lossless full-drain completion; drain-inclusive makespan throughput reported separately as a secondary diagnostic), (2) queueing-inclusive E2E p99 latency from t_arrive (minimized; TTFT p99 reported in raw slices), and (3) synchronized NVML peak VRAM (minimized). Frontiers are evaluated via baseline-normalized Pareto hypervolume using frozen pre-registered objective scaling and nadir reference point r_ref (strictly worse than default_engine; any configuration violating G_strict=1 or r_ref contributes 0 HV, and an empty feasible frontier yields HV=0), pairwise frontier coverage (C-metric), and raw fixed-VRAM/fixed-SLA operating slices, subject to an audited trace-level greedy lossless contract G_strict(x; W, E)=1 within the engine/model's declared deterministic invariant envelope E (zero token mismatches against the frozen reference under per-request and concurrent T=0 full-drain replay, exact KV offload/restore checksum equality, zero silent prompt/output truncation, 0% dropped/errored requests, and identical determinism flags across all baselines). All arms run under a locked Resource Parity Contract: shared dual caps (per-run wall-clock T_max and full-stack dollar cap B_max), exclusive single-slot evaluation on GPU1 (concurrency=1 across every arm), full wall-clock GPU0 billing at a pre-published cloud $/hr rate for EvoDeploy's local 4B/9B SLM (with baselines permitted equivalent dollar spend on frontier API tokens within B_max), mandatory billing of all retries, worktree builds, and engine cold-restarts, binding-cap tags plus realized resource ledgers and anytime HV curves at common time/dollar checkpoints, offline post-hoc shadow-audit isolation, cold-start M3 memory, and symmetric anchor/verifier/telemetry access, without fine-tuning model weights or modifying upstream engine architectures.",
+    "assumptions": [
+      {
+        "id": "A1",
+        "statement": "Pure S1 parameter tuning hits a tight plateau on agentic workloads (observed 0.8% E2E spread across 6 neighboring vLLM configs), making S2 middleware code evolution necessary for joint latency-VRAM breakthroughs.",
+        "validation_evidence": "reports/ai4ai_harness_v0.5_agent_plateau_20261114.md & evoinfra/docs/54153_showcase_20261205.md",
+        "status": "validated_pilot",
+        "study_ids": [],
+        "prediction_ids": []
+      },
+      {
+        "id": "A2",
+        "statement": "Unconstrained zero-shot 4B SLMs in free Chat-JSON mode hallucinate illegal knobs/policies and can mislead frontier coding agents (observed Case 1 regression to seqs=8), motivating grammar-constrained Typed Action DSL + physical static gates.",
+        "validation_evidence": "evoinfra/docs/54153_showcase_20261205.md (Case 1 full vs large_only) & evoinfra/DESIGN.md Section 4",
+        "status": "validated_pilot",
+        "study_ids": [],
+        "prediction_ids": [
+          "PRED-M2-DSL"
+        ]
+      },
+      {
+        "id": "A3",
+        "statement": "Unconstrained frontier coding agents and vanilla OpenEvolve waste most GPU budget on restarts, brittle final-state regressions, and weakest-link multi-edit patches (corroborated by InferenceBench 2026.05).",
+        "validation_evidence": "InferenceBench (arXiv:2607.20468) + 54153 Case 1/2 GPU-s telemetry",
+        "status": "directional",
+        "study_ids": [],
+        "prediction_ids": [
+          "PRED-M4-FUNNEL",
+          "PRED-M3-HERO"
+        ]
+      }
+    ],
+    "claims": [
+      {
+        "id": "C1",
+        "statement": "Grammar-constrained Typed Action DSL (vLLM guided_json dynamically bound to allowed_knobs/EVOLVE-BLOCK whitelist) eliminates zero-shot 4B/9B schema and field hallucinations and turns a misleading chat-mode SLM into a net-positive steering controller without weight fine-tuning.",
+        "min_studies": 2,
+        "min_models": 2,
+        "require_publication_full": true,
+        "study_ids": [],
+        "target_arms": [
+          "evodeploy-guided-dsl"
+        ],
+        "ref_arm": "evodeploy-chat-json-4b",
+        "prediction_ids": [
+          "PRED-M2-DSL"
+        ]
+      },
+      {
+        "id": "C2",
+        "statement": "The 3-stage hybrid verification funnel (AST/EVOLVE-BLOCK/Roofline StaticGate + memory-grounded 0-GPU SLM Critique + isolated worktree 25s smoke test) cuts wasted GPU trial seconds by >=40% while preserving low false-reject rates (audited via shadow evaluation) and strictly protecting best-seen lossless deployments.",
+        "min_studies": 2,
+        "min_models": 2,
+        "require_publication_full": true,
+        "study_ids": [],
+        "target_arms": [
+          "evodeploy-full"
+        ],
+        "ref_arm": "evodeploy-no-funnel",
+        "prediction_ids": [
+          "PRED-M4-FUNNEL"
+        ]
+      },
+      {
+        "id": "C3",
+        "statement": "Unified S1+S2 evolution with non-parametric hardware memory and HERO sub-edit recombination breaks the S1 tuning plateau and outperforms default engines, matched-budget SMAC/TPE, unconstrained Codex/AGY, heuristic-only gates, and vanilla OpenEvolve on Pareto hypervolume across equal wall-clock and equal total dollar budgets.",
+        "min_studies": 4,
+        "min_models": 2,
+        "require_publication_full": true,
+        "study_ids": [],
+        "target_arms": [
+          "evodeploy-full"
+        ],
+        "ref_arm": "openevolve-vanilla",
+        "prediction_ids": [
+          "PRED-M3-HERO"
+        ]
+      },
+      {
+        "id": "C4",
+        "statement": "EvoDeploy generalizes across frontier coding executors (Codex, AGY, Claude Code), model architectures (Dense + MoE), and inference engines (vLLM + SGLang) while enforcing deterministic per-token strict_lossless guarantees.",
+        "min_studies": 2,
+        "min_models": 2,
+        "require_publication_full": true,
+        "study_ids": [],
+        "target_arms": [
+          "evodeploy-full"
+        ],
+        "ref_arm": "codex-only",
+        "prediction_ids": [
+          "PRED-M3-HERO"
+        ]
+      }
+    ],
+    "contributions": [
+      {
+        "id": "K1",
+        "statement": "Diagnose why unconstrained coding agents and chat-mode zero-shot SLMs underperform on lossless deployment optimization (S1 plateau, batch>8192 strict numerical drift, chat-mode hallucination/misguidance, restart cost).",
+        "linked_claims": [
+          "C1",
+          "C3"
+        ],
+        "linked_modules": [
+          "M1",
+          "M2"
+        ]
+      },
+      {
+        "id": "K2",
+        "statement": "Design EvoDeploy, a training-free dual-model co-evolution harness combining grammar-constrained Typed Action DSL, EVOLVE-BLOCK/Roofline static gates, non-parametric hardware memory with HERO sub-edit recombination, and a 3-stage 0-GPU/smoke/full lossless verification funnel.",
+        "linked_claims": [
+          "C1",
+          "C2",
+          "C3"
+        ],
+        "linked_modules": [
+          "M1",
+          "M2",
+          "M3",
+          "M4"
+        ]
+      },
+      {
+        "id": "K3",
+        "statement": "Demonstrate consistent Pareto and sample-efficiency gains across multi-turn agent, burst, long-context, and MoE workloads, across multiple frontier executors and engines, under unified total-cost (API $ + GPU $) and strict lossless accounting.",
+        "linked_claims": [
+          "C2",
+          "C3",
+          "C4"
+        ],
+        "linked_modules": [
+          "M3",
+          "M4"
+        ]
+      }
+    ],
+    "modules": [
+      {
+        "id": "M1",
+        "name": "Unified S1+S2 Manifold & EVOLVE-BLOCK/Roofline StaticGate",
+        "design_role": "Unifies engine knobs (S1) and whitelisted middleware code blocks (S2) while blocking frozen-path edits, unsafe AST calls, and hard VRAM violations before any GPU launch.",
+        "target_arm": "evodeploy-full",
+        "ablation_arms": [
+          "evodeploy-s1-only",
+          "evodeploy-no-static-gate"
+        ],
+        "prediction_ids": [
+          "PRED-M4-FUNNEL"
+        ]
+      },
+      {
+        "id": "M2",
+        "name": "Grammar-Constrained Typed Action DSL (guided_json)",
+        "design_role": "Compresses zero-shot 4B/9B steering output into a dynamically bound finite Action DSL, eliminating illegal parameter/policy hallucinations without fine-tuning.",
+        "target_arm": "evodeploy-guided-dsl",
+        "ablation_arms": [
+          "evodeploy-chat-json-4b",
+          "evodeploy-heuristic-only"
+        ],
+        "prediction_ids": [
+          "PRED-M2-DSL"
+        ]
+      },
+      {
+        "id": "M3",
+        "name": "Non-Parametric Hardware Memory & HERO Sub-Edit Recombiner",
+        "design_role": "Retains contrastive win/loss hardware lessons, AST constant profiles, and hard guardrails; recombines winning sub-edits across islands to avoid weakest-link patch collapse.",
+        "target_arm": "evodeploy-full",
+        "ablation_arms": [
+          "openevolve-vanilla",
+          "evodeploy-pareto-only",
+          "evodeploy-island-no-hero"
+        ],
+        "prediction_ids": [
+          "PRED-M3-HERO"
+        ]
+      },
+      {
+        "id": "M4",
+        "name": "3-Stage Lossless Funnel (0-GPU Critique + 25s Smoke + Isolated GPU Replay)",
+        "design_role": "Prunes weak/unsafe candidates before expensive multi-minute GPU restarts, protects Absolute Best against regressions, and enforces per-token strict_lossless + KV checksum gates.",
+        "target_arm": "evodeploy-full",
+        "ablation_arms": [
+          "evodeploy-no-critique",
+          "evodeploy-no-smoke",
+          "evodeploy-random-prune"
+        ],
+        "prediction_ids": [
+          "PRED-M4-FUNNEL"
+        ]
+      }
+    ],
+    "known_boundaries": [
+      "Zero-shot 4B/9B SLMs without fine-tuning still lack calibrated continuous risk probabilities (P(OOM), exact delta-E2E%) on unseen hardware/architectures; free Chat-JSON mode degrades S1 search (Case 1 counterexample). Training calibrated Dual-Head Critic + OPD/RL is intentionally scoped to Paper 3 (InfraWM).",
+      "Strict per-token bitwise invariance breaks across varying batch compositions unless VLLM_BATCH_INVARIANT=1 or batch<=8192 boundary is respected; EvoDeploy explicitly enforces and reports this boundary rather than hiding numerical drift.",
+      "EvoDeploy optimizes middleware without re-architecting the underlying engine process model; engine cold-restart latency remains bounded by upstream vLLM/SGLang startup time unless paired with hot-reload engines like RSInfer.",
+      "Pilot-vs-pre-registered evidence boundary: Current empirical evidence consists strictly of diagnostic pilot runs on the 2xA100-80GB testbed (agent_tool 6-config local S1 sweep showing 0.8% E2E spread, free-chat 4B S1 regression diagnostic, and a 2-round S2 Roofline evolution feasibility pilot). All T1-T4 quantitative targets in C1-C4 are pre-registered evaluation hypotheses subject to full benchmark execution and Kill Criteria 1-3, not completed claims; finite-budget SMAC3/TPE maps budget-matched S1 frontiers rather than infinite-budget global optima.",
+      "Trace-level greedy lossless verification boundary (not universal formal equivalence): Finite trace replay, greedy T=0 token comparison, and KV restore checksums verify deterministic equivalence only on the evaluated workload traces and execution conditions within each engine/model's declared invariant envelope E (e.g., VLLM_BATCH_INVARIANT=1 or documented batch <= 8192 limits on vLLM 0.30.0/Qwen3-8B, and corresponding deterministic settings on SGLang). They do not constitute a universal mathematical proof over arbitrary unseen inputs, stochastic sampling, or floating-point non-associativity outside the declared envelope.",
+      "Uncalibrated zero-shot SLM boundary (Paper 1 vs. Paper 3 InfraWM): Frozen 4B/9B SLMs lack calibrated continuous risk probabilities (P(OOM), exact delta-E2E%) on unseen hardware/model topologies, and unconstrained free-chat mode actively degraded S1 search in our pilot diagnostic. Post-training calibrated Dual-Head Critics and Action-DSL OPD/Online GRPO policies is intentionally scoped to Paper 3 (InfraWM).",
+      "Pre-registered Kill Criterion 1 (SLM vs. Competitive Typed Heuristic & Same-State Audit): If evodeploy-guided-dsl fails to beat both identical-checkpoint evodeploy-chat-json-4b and the frozen competitive typed-action evodeploy-heuristic-only controller (Roofline bottleneck router + UCB1 bandit over identical Typed Action DSL schema, anchors, StaticGate, telemetry, and 25s smoke verifier, zero SLM) on matched-cost holdout Pareto hypervolume and paired same-state legal-proposal replay delta, M2/M3 must be redesigned or SLM-steering claims pivoted to Paper 3 (InfraWM).",
+      "Pre-registered Kill Criterion 2 (Stratified Ratio-IPW Critique FRR & 2% Trajectory Margin): If the consistent ratio-IPW Critique False-Reject Rate (upper 95% run-cluster bootstrap CI bound under Delta_HV_t > 0 with positive shadow-inclusion probabilities across both Critique-rejected and Smoke-rejected strata, or exact FOR fallback under zero improving candidates) exceeds 25%, OR if hard Critique pruning (evodeploy-full) degrades matched-budget final holdout Pareto hypervolume by more than delta_traj = 2% relative to evodeploy-soft-rank or evodeploy-no-critique (indicating stepping-stone ancestor loss), Critique must be downgraded from hard pruning to soft priority-queue ranking.",
+      "Pre-registered Kill Criterion 3 (Joint S1 x S2 Interaction vs. S2-Only, Sequential & Alternating): If joint S1 x S2 co-evolution fails to outperform evodeploy-s2-only, budget-matched evodeploy-sequential-s1-then-s2, and fixed-schedule evodeploy-alternating-s1-s2 across T1-T4—or if the frozen S1 x S2 cross-evaluation matrix shows no positive non-additive interaction gain—the joint-coupling claim must be narrowed strictly to workload regimes exhibiting verified S1-S2 interaction synergy.",
+      "Descriptive 3-run transfer & single-topology accounting boundary: Three independent optimizer runs per OFAT/combined transfer cell (with all paired per-run outcomes and min-max ranges published) support a descriptive frozen-harness transfer claim rather than high-powered population inference; likewise, resource parity is evaluated on a single locked 2xA100-80GB topology (exclusive GPU1 concurrency=1, full GPU0 billing) rather than swept across multi-topology deployments.",
+      "Upstream cold-restart latency & Paper 1 vs. Paper 2 scope boundary: Operating strictly as zero-invasion middleware atop upstream vLLM/SGLang leaves per-trial full validation restart latency bounded by upstream engine startup time unless paired orthogonally with hot-reload runtimes (RSInfer). Unbounded offered-load sweeps, exhaustive staging-schedule tuning grids, and full Cartesian engine x model x executor leaderboards remain Paper 2 (EvoDeploy-Bench) scope. Lossy serving optimizations (KV quantization, token pruning, prompt/memory rewriting) and multi-node K8s orchestration are excluded from the lossless middleware track."
+    ],
+    "preemptive_defenses": [
+      {
+        "id": "D1",
+        "source": "harsh_reviewer",
+        "severity": "fatal",
+        "attack": "Trivial heuristic kill: If you remove the 4B SLM and keep only deterministic AST/Roofline gates + 25s smoke funnel, do you already get 95% of the gain?",
+        "frequency": "recurring",
+        "resolution": "experiment_needed",
+        "evidence_refs": [
+          "C1",
+          "C3",
+          "M2",
+          "PRED-M2-DSL"
+        ],
+        "target_section": "Sec 6 Ablations (Tab. 4) — Main Text only",
+        "main_text_hook": "**Does the local SLM add value beyond deterministic gates?** Compare Heuristic-Only (StaticGate + Roofline + Smoke, no 4B) vs EvoDeploy-Full on S2 code evolution.",
+        "placement_status": "planned"
+      },
+      {
+        "id": "D2",
+        "source": "harsh_reviewer",
+        "severity": "fatal",
+        "attack": "Novelty & crowding kill: Isn't this just OpenEvolve with a filter, or an untrained weaker version of Google LMSysDojo / KAIST A2Optimizer?",
+        "frequency": "recurring",
+        "resolution": "defend_in_main_text",
+        "evidence_refs": [
+          "C1",
+          "C2",
+          "C3",
+          "M2",
+          "M3"
+        ],
+        "target_section": "Sec 1 Introduction & Sec 5 Main Results (Tab. 2) — Main Text only",
+        "main_text_hook": "**Why training-free structured co-evolution beats vanilla OpenEvolve without RL or handcrafted simulators.** Direct matched-verifier comparison against OpenEvolve + architectural contrast table against LMSysDojo, A2Optimizer, and RSInfer.",
+        "placement_status": "planned"
+      },
+      {
+        "id": "D3",
+        "source": "harsh_reviewer",
+        "severity": "fatal",
+        "attack": "Cost fairness kill: Running a local 4B SLM on GPU0 and smoke tests is not '0-cost'; gains may disappear under equal total GPU-seconds and equal total dollar cost.",
+        "frequency": "recurring",
+        "resolution": "experiment_needed",
+        "evidence_refs": [
+          "C2",
+          "C3",
+          "M4",
+          "PRED-M4-FUNNEL"
+        ],
+        "target_section": "Sec 4 Evaluation Protocol & Sec 5 Fig. 4 — Main Text only",
+        "main_text_hook": "**Full-stack cost accounting (Total GPU-s + API $).** Charge SLM inference GPU-s and smoke GPU-s to EvoDeploy's ledger and plot Reward vs Total Dollar Cost and Total Wall-Clock.",
+        "placement_status": "planned"
+      },
+      {
+        "id": "D4",
+        "source": "harsh_reviewer",
+        "severity": "recurring",
+        "attack": "Critique false-reject kill: An untrained 4B Critique might randomly reject breakthrough S2 patches, trading ceiling performance for speed.",
+        "frequency": "recurring",
+        "resolution": "experiment_needed",
+        "evidence_refs": [
+          "C2",
+          "M4",
+          "PRED-M4-FUNNEL"
+        ],
+        "target_section": "Sec 6 Ablations & Critique Audit — Main Text only",
+        "main_text_hook": "**Auditing Critique precision and false-reject rate via shadow evaluation.** Execute a 15-20% random shadow sample of rejected candidates on real GPUs and report Precision/Recall/False-Reject Rate alongside Random-Prune baseline.",
+        "placement_status": "planned"
+      },
+      {
+        "id": "D5",
+        "source": "harsh_reviewer",
+        "severity": "recurring",
+        "attack": "Single-setup generalization kill: Results on one A100 + Qwen3-8B + vLLM may not transfer to MoE models, other engines (SGLang), or other executors (AGY/Claude Code).",
+        "frequency": "recurring",
+        "resolution": "experiment_needed",
+        "evidence_refs": [
+          "C4"
+        ],
+        "target_section": "Sec 5 Main Results (Tab. 2 & Tab. 3) — Main Text only",
+        "main_text_hook": "**Cross-executor, cross-architecture, and cross-engine generalization.** Evaluate Dense (Qwen3-8B/Llama-3.1-8B) + MoE (Qwen3.6-35B-A3B), vLLM + SGLang, and Codex/AGY/Claude Code with 3 holdout seeds and 95% paired bootstrap CI.",
+        "placement_status": "planned"
+      },
+      {
+        "id": "D6",
+        "source": "harsh_reviewer",
+        "severity": "recurring",
+        "attack": "Over-claiming kill: Your own Case 1 pilot showed zero-shot 4B hurt S1 search compared to Codex-only; why claim a zero-shot SLM helps?",
+        "frequency": "recurring",
+        "resolution": "defend_in_main_text",
+        "evidence_refs": [
+          "A2",
+          "C1",
+          "PRED-M2-DSL"
+        ],
+        "target_section": "Sec 2 Failure Analysis & Sec 6 Ablations — Main Text only",
+        "main_text_hook": "**Why unconstrained chat-mode SLMs fail — and how Typed Action DSL fixes it.** Elevate Case 1 as a diagnostic finding motivating M2, report the exact recovery delta from guided_json, and bound remaining limits to Paper 3 (InfraWM).",
+        "placement_status": "planned"
+      },
+      {
+        "id": "D7",
+        "debate_attack_id": "ATK-1",
+        "source": "harsh_reviewer",
+        "severity": "major",
+        "frequency": "recurring",
+        "attack": "A win over S2-only and one S1→S2 schedule would show an advantage over those policies while leaving S1–S2 interaction untested.",
+        "resolution": "defend_in_main_text",
+        "evidence_refs": [
+          "A1",
+          "C3",
+          "M1",
+          "reports/ai4ai_harness_v0.5_agent_plateau_20261114.md",
+          "evoinfra/docs/54153_showcase_20261205.md"
+        ],
+        "target_section": "Section 2 (Problem Motivation) & Section 6 (Joint Search Ablations)",
+        "main_text_hook": "**Testing genuine S1–S2 interaction beyond one-way staging.** Pilot local sweeps on agent_tool (0.8% E2E spread across 6 neighboring vLLM configs) motivate—but do not prove—S1 saturation, and finite-budget SMAC3/TPE maps budget-matched S1 frontiers rather than infinite-budget global optima. To isolate non-additive S1–S2 synergy without exhaustive staging-schedule sweeps (Paper 2 scope), we evaluate budget-matched S1-only, S2-only, sequential S1->S2, fixed-schedule alternating S1/S2 coordinate search, and joint S1 x S2 co-evolution over identical EVOLVE-BLOCK anchors, and directly measure S1–S2 interaction via a frozen S1* x S2* cross-evaluation replay matrix under Kill Criterion 3.",
+        "placement_status": "planned",
+        "rounds_raised": [
+          1,
+          2
+        ],
+        "persistent_across_rounds": true,
+        "author_judgment": "valid_core",
+        "stance_action": "accept_and_revise"
+      },
+      {
+        "id": "D8",
+        "debate_attack_id": "ATK-2",
+        "source": "harsh_reviewer",
+        "severity": "fatal",
+        "frequency": "recurring",
+        "attack": "The systems novelty still depends on a measured mechanism advantage over credible deployment-aware evolutionary search.",
+        "resolution": "defend_in_main_text",
+        "evidence_refs": [
+          "C3",
+          "M3",
+          "PRED-M3-HERO",
+          "harness.json"
+        ],
+        "target_section": "Section 5 (Main Results, Tab. 2) & Section 6 (Memory and Recombination Ablations, Tab. 4)",
+        "main_text_hook": "**Parity-locked OpenEvolve control and sub-edit granularity isolation.** To rule out proposal-model or fan-out confounders, openevolve-deploy-matched shares the exact same Codex frontier executor, per-round candidate fan-out, S1 x S2 EVOLVE-BLOCK anchors, StaticGate, 25s smoke verifier, telemetry schema, and (T_max, B_max) budget as EvoDeploy (summarized in a dedicated parity/difference table). To prevent HERO gains from being confounded by edit granularity, our M3 ablation holds the search loop and sub-edit representation fixed in a 2x2 factorial—Memory {Off, On} x Recombination {Ordinary Uniform Sub-Edit Crossover, HERO}—reporting both main effects and the Memory x HERO interaction alongside a whole-patch elite-only anchor.",
+        "placement_status": "planned",
+        "rounds_raised": [
+          1,
+          2
+        ],
+        "persistent_across_rounds": true,
+        "author_judgment": "valid_core",
+        "stance_action": "accept_and_revise"
+      },
+      {
+        "id": "D9",
+        "debate_attack_id": "ATK-3",
+        "source": "harsh_reviewer",
+        "severity": "major",
+        "frequency": "recurring",
+        "attack": "Attempt-level validity and end-to-end hypervolume answer different questions from whether the SLM chooses better legal actions.",
+        "resolution": "defend_in_main_text",
+        "evidence_refs": [
+          "A2",
+          "C1",
+          "M2",
+          "PRED-M2-DSL",
+          "evoinfra/docs/54153_showcase_20261205.md"
+        ],
+        "target_section": "Section 3.2 (Typed Action DSL) & Section 6 (Heuristic-Only Controls, Tab. 4)",
+        "main_text_hook": "**Isolating grammar conformance from semantic steering quality.** We hold the SLM checkpoint, prompt, telemetry schema, and retry cap strictly identical between evodeploy-guided-dsl and evodeploy-chat-json-4b, toggling only guided_json enforcement, and report attempt-level validity over all decoding attempts strictly as a mechanical reliability prerequisite. To test whether the SLM chooses better legal actions—not merely fewer malformed JSON strings—we benchmark against a concrete frozen competitive typed-action heuristic (Roofline bottleneck router + UCB1 bandit over the identical Typed Action DSL schema, anchors, StaticGate, telemetry, and 25s smoke verifier) on both matched-cost anytime HV curves and a paired same-state legal-proposal replay audit under Kill Criterion 1.",
+        "placement_status": "planned",
+        "rounds_raised": [
+          1,
+          2
+        ],
+        "persistent_across_rounds": true,
+        "author_judgment": "valid_core",
+        "stance_action": "accept_and_revise"
+      },
+      {
+        "id": "D10",
+        "debate_attack_id": "ATK-4",
+        "source": "harsh_reviewer",
+        "severity": "major",
+        "frequency": "recurring",
+        "attack": "Common budget caps leave equal-cost and equal-time claims unverified.",
+        "resolution": "defend_in_main_text",
+        "evidence_refs": [
+          "C2",
+          "C3",
+          "M3",
+          "M4",
+          "harness.json"
+        ],
+        "target_section": "Section 4 (Experimental Protocol & Full-Stack Cost Accounting) & Section 5 (Fig. 4)",
+        "main_text_hook": "**Locked 2xA100 single-GPU1-concurrency Resource Parity Contract and anytime ledgers.** Heterogeneous arms (local-SLM + frontier API vs. API-only vs. BO) naturally have different cost-to-time ratios and need not exhaust wall-clock and dollars on the same instant; artificially throttling an arm or sweeping multiple hardware topologies is out of scope. Instead, we lock one 2xA100-80GB allocation and pre-published cloud $/hr pricing table before execution: every arm shares identical dual caps (T_max, B_max) and strict exclusive GPU1 evaluation concurrency=1 (no parallel-worker ambiguity). EvoDeploy's dedicated GPU0 SLM reservation is billed for its full run wall-clock, while baselines may spend equivalent dollars on frontier API tokens within B_max; every retry, worktree build, and engine cold-restart is billed; M3 memory starts cold; offline post-hoc Critique/Smoke shadow-audit replays are isolated from search feedback and optimization budgets (reported separately); and Fig. 4 publishes binding-cap tags, full realized resource ledgers, and anytime HV curves at common wall-clock and cumulative-dollar checkpoints.",
+        "placement_status": "planned",
+        "rounds_raised": [
+          1,
+          2
+        ],
+        "persistent_across_rounds": true,
+        "author_judgment": "nitpick_or_moving_goalpost",
+        "stance_action": "hold_ground_and_preempt_in_text"
+      },
+      {
+        "id": "D11",
+        "debate_attack_id": "ATK-5",
+        "source": "harsh_reviewer",
+        "severity": "major",
+        "frequency": "recurring",
+        "attack": "The proposed Critique audit still overstates its statistical guarantee and leaves the trajectory decision rule underspecified.",
+        "resolution": "defend_in_main_text",
+        "evidence_refs": [
+          "C2",
+          "M4",
+          "PRED-M4-FUNNEL",
+          "harness.json"
+        ],
+        "target_section": "Section 3.4 (Verification Funnel) & Section 6 (Critique Shadow Audit & Trajectory Ceiling, Tab. 4)",
+        "main_text_hook": "**Consistent stratified ratio-IPW Critique audit and 2% trajectory degradation margin.** Because a ratio of Horvitz–Thompson totals is consistent rather than finite-sample exactly unbiased—and because Critique accepts pruned at Stage-1 Smoke would otherwise have zero replay inclusion probability—we perform offline post-hoc stratified shadow evaluation with positive full-replay probability pi_i > 0 across every pruned stratum (15–20% uniform sample of Stage-0 Critique rejections, 15–20% uniform sample of Stage-1 Smoke rejections, and 100% replay of Stage-1 passes). We estimate Critique FRR = P(Critique-rejected | Delta_HV_t > 0, G_strict=1) via the consistent ratio-IPW estimator with run-level cluster-bootstrap 95% CIs (defaulting to pooled-run ratio + exact Clopper-Pearson FOR bounds if a run yields zero estimated improving candidates), alongside direct FOR and Random-Prune. Under Kill Criterion 2, hard Critique pruning must achieve >= 40% wasted GPU-second savings while remaining within delta_traj <= 2% final holdout HV of both evodeploy-soft-rank and evodeploy-no-critique at matched budget.",
+        "placement_status": "planned",
+        "rounds_raised": [
+          1,
+          2
+        ],
+        "persistent_across_rounds": true,
+        "author_judgment": "valid_core",
+        "stance_action": "accept_and_revise"
+      },
+      {
+        "id": "D12",
+        "debate_attack_id": "ATK-6",
+        "source": "harsh_reviewer",
+        "severity": "fatal",
+        "frequency": "recurring",
+        "attack": "Finite replay and KV checksums cannot establish the stated universal strict losslessness guarantee.",
+        "resolution": "scope_narrowed",
+        "evidence_refs": [
+          "C2",
+          "C4",
+          "M4",
+          "reports/ai4ai_harness_v0.5_agent_plateau_20261114.md",
+          "harness.json"
+        ],
+        "target_section": "Section 4.1 (Correctness Contract & Declared Invariant Envelopes, Tab. 1)",
+        "main_text_hook": "**Trace-level greedy lossless contract, declared invariant envelopes, and baseline determinism parity.** Rather than claiming universal formal equivalence across arbitrary inputs, G_strict(x; W, E)=1 certifies empirically verified greedy (T=0) token-for-token equality against a frozen reference on both isolated per-request and concurrent trace replay within each engine/model's explicitly audited invariant envelope E (e.g., VLLM_BATCH_INVARIANT=1 and documented batch bounds on vLLM; deterministic kernel flags on SGLang), plus exact KV-offload/restore byte-checksum equality, zero silent prompt/output truncation, and 0% dropped/errored requests. Every baseline and EvoDeploy execute under identical determinism flags and are audited against the exact same frozen reference.",
+        "placement_status": "planned",
+        "rounds_raised": [
+          1
+        ],
+        "persistent_across_rounds": false,
+        "author_judgment": "valid_core",
+        "stance_action": "accept_and_revise"
+      },
+      {
+        "id": "D13",
+        "debate_attack_id": "ATK-7",
+        "source": "harsh_reviewer",
+        "severity": "major",
+        "frequency": "recurring",
+        "attack": "The throughput axis may be constant by construction or sensitive to an unspecified replay endpoint.",
+        "resolution": "defend_in_main_text",
+        "evidence_refs": [
+          "C3",
+          "harness.json"
+        ],
+        "target_section": "Section 4.2 (Performance Metrics & Pareto Evaluation) & Section 5 (Tab. 2)",
+        "main_text_hook": "**Non-degenerate SLA-compliant goodput, frozen HV normalization, and raw operating slices.** Because counting total completions over a common window under fixed arrivals and 0% drops makes raw throughput constant by construction—while dividing by last-request drain time is straggler-sensitive—we define the throughput axis as SLA-compliant goodput: completed output tokens/s from requests meeting pre-registered per-workload TTFT/TPOT deadlines within the fixed steady-state window [t_warm, t_arr_end], while still executing 100% of requests to lossless full-drain completion under G_strict=1 (reporting drain-inclusive makespan throughput separately as a diagnostic). Objective min-max scaling, nadir r_ref (strictly worse than default_engine), and infeasible/empty-frontier rules (HV=0) are frozen pre-execution, and Tab. 2 pairs hypervolume and C-metric with raw fixed-VRAM/fixed-SLA slices (goodput, E2E p99, TTFT p99, makespan throughput, peak VRAM).",
+        "placement_status": "planned",
+        "rounds_raised": [
+          1,
+          2
+        ],
+        "persistent_across_rounds": true,
+        "author_judgment": "valid_core",
+        "stance_action": "accept_and_revise"
+      },
+      {
+        "id": "D14",
+        "debate_attack_id": "ATK-8",
+        "source": "harsh_reviewer",
+        "severity": "major",
+        "frequency": "recurring",
+        "attack": "The transfer protocol still permits template leakage and target-specific tuning through adapters.",
+        "resolution": "defend_in_main_text",
+        "evidence_refs": [
+          "C4",
+          "harness.json"
+        ],
+        "target_section": "Section 4.3 (Holdout Transfer Protocol & Statistical Analysis) & Section 5 (Tab. 3)",
+        "main_text_hook": "**Disjoint template families, pre-locked transfer protocol, and descriptive 3-run reporting.** All harness prompts, DSL templates, Roofline rules, and pruning thresholds are developed solely on (vLLM, Qwen3-8B, Codex) dev traces and commit-locked prior to transfer. Every target cell in the OFAT matrix (AGY, Claude Code; Llama-3.1-8B, Qwen3.6-35B-A3B; SGLang via a diff-audited mechanical knob/hook adapter with zero prompt/threshold/Roofline edits) and the pre-locked combined multi-axis tuple (SGLang, Qwen3.6-35B-A3B, AGY) enforces strictly disjoint template families and sessions between optimizer-visible dev traces and unseen holdout traces. Because 3 independent optimizer runs x 3 holdout arrival seeds support descriptive transfer evidence rather than high-powered population inference (full Cartesian/high-N sweeps belong to Paper 2), Tab. 3 publishes all paired per-run outcomes, run-level medians/min-max ranges, raw 3-seed arrival scores, and contiguous time-block-bootstrapped 95% replay CIs that respect shared-queue batching correlation.",
+        "placement_status": "planned",
+        "rounds_raised": [
+          1,
+          2
+        ],
+        "persistent_across_rounds": true,
+        "author_judgment": "valid_core",
+        "stance_action": "accept_and_revise"
+      }
+    ]
+  },
+  "manuscript_audit": {
+    "tex_dir": "paper",
+    "main_tex": "main.tex",
+    "main_pages": 10,
+    "terminology_dictionary": {
+      "EvoInfra": "EvoDeploy",
+      "EvoInfraBench": "EvoDeploy-Bench",
+      "Case 1": "S1 Knob-Tuning Diagnostic",
+      "Case 2": "S2 Middleware-Patch Evolution",
+      "54153": "2xA100-80GB Testbed"
+    },
+    "forbidden_patterns": [
+      "EvoInfra",
+      "54153",
+      "Case 1",
+      "Case 2"
+    ],
+    "claim_visual_map": [
+      {
+        "claim_id": "problem",
+        "figure_or_table": "Fig. 1 (Teaser: Funnel + Pareto) & Fig. 2 (S1 Plateau / Strict Boundary / Chat Hallucination)",
+        "section": "Sec 1-2"
+      },
+      {
+        "claim_id": "method",
+        "figure_or_table": "Fig. 3 (EvoDeploy Architecture & 3-Stage Funnel)",
+        "section": "Sec 3"
+      },
+      {
+        "claim_id": "C3",
+        "figure_or_table": "Tab. 2 (Main Results T1-T4) & Fig. 4 (Equal-Cost & Equal-GPU-s Curves)",
+        "section": "Sec 5"
+      },
+      {
+        "claim_id": "C4",
+        "figure_or_table": "Tab. 3 (Cross-Executor & Cross-Engine Generalization)",
+        "section": "Sec 5"
+      },
+      {
+        "claim_id": "C1",
+        "figure_or_table": "Tab. 4 (Leave-One-Out Ablation & Internal Probes)",
+        "section": "Sec 6"
+      },
+      {
+        "claim_id": "C2",
+        "figure_or_table": "Tab. 4 (Critique Shadow-Eval & Funnel Prune Audit) & Fig. 5 (Evolved Policy Case Study)",
+        "section": "Sec 6"
+      }
+    ],
+    "sum_checks": []
+  }
+}

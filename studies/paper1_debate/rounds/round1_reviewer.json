@@ -1,0 +1,80 @@
+{
+  "score": 3,
+  "verdict": "REJECT",
+  "summary": "The submission asks for credit for preregistered targets. The supplied record contains a free-chat failure and a 0.8% spread among neighboring S1 configurations on one workload. Neither establishes an S1 plateau, a cost-adjusted benefit from the SLM, or a gain attributable to joint evolution. The strict losslessness guarantee also exceeds what the described replay can verify.",
+  "resolved_attack_ids": [],
+  "open_attacks": [
+    {
+      "id": "ATK-1",
+      "severity": "major",
+      "frequency": "recurring",
+      "attack": "The central premise that S1 has plateaued and joint S1 × S2 search breaks that plateau is unsupported.",
+      "why_unresolved": "A 0.8% spread among neighboring configurations on agent_tool could reflect a narrow sweep or replay variance. A joint arm also gets access to hand-selected middleware opportunities, so any gain could come from S2 alone or from applying an effective S2 patch after S1 tuning.",
+      "suggested_resolution": "experiment_needed",
+      "suggested_target_section": "Problem Motivation and Joint Search Ablations"
+    },
+    {
+      "id": "ATK-2",
+      "severity": "major",
+      "frequency": "recurring",
+      "attack": "The paper has yet to establish a contribution beyond integrating constrained decoding, evolutionary search, and staged verification.",
+      "why_unresolved": "The positioning distinguishes EvoDeploy from engine rewrites and policy training but leaves the closest comparison open. A deployment-aware evolutionary baseline with the same candidate space, verifier, and feedback could recover the gains. Bundling memory and HERO also leaves unclear whether either helps beyond standard elite retention and recombination.",
+      "suggested_resolution": "experiment_needed",
+      "suggested_target_section": "Related Work and Memory and Recombination Ablations"
+    },
+    {
+      "id": "ATK-3",
+      "severity": "major",
+      "frequency": "recurring",
+      "attack": "C1 treats a grammar guarantee as evidence that the SLM makes better search decisions.",
+      "why_unresolved": "A whitelist can guarantee that emitted knob names are legal while admitting poor actions and invalid knob combinations. The free-chat failure leaves open whether a deterministic controller with the same legal actions and feedback does better. Validity measured only on completed emissions could also hide decoding failures and retries.",
+      "suggested_resolution": "experiment_needed",
+      "suggested_target_section": "Typed Action DSL and Heuristic-Only Controls"
+    },
+    {
+      "id": "ATK-4",
+      "severity": "major",
+      "frequency": "recurring",
+      "attack": "The equal-budget comparison leaves enough resource asymmetry to explain the reported target gain.",
+      "why_unresolved": "Billing local inference and smoke tests is only part of the protocol. The proposal does not specify common time and dollar caps per run, concurrency limits, charges for retries and restarts, or how hardware memory is initialized and paid for. Baseline prompt and tool budgets, tuning effort, and access to the same anchors and verifier remain underspecified.",
+      "suggested_resolution": "experiment_needed",
+      "suggested_target_section": "Experimental Protocol and End-to-End Cost Accounting"
+    },
+    {
+      "id": "ATK-5",
+      "severity": "major",
+      "frequency": "recurring",
+      "attack": "The shadow audit does not yet identify the Critique false-reject rate or establish that pruning preserves search quality.",
+      "why_unresolved": "Auditing 15–20% of rejections can estimate the fraction of rejected candidates that improve the frontier. The claimed false-reject rate uses all truly improving candidates as its denominator and requires full outcomes or known sampling probabilities on both sides, a fixed candidate-time definition of improvement, and uncertainty around the 25% ceiling. Even a correctly estimated candidate-level rate cannot rule out pruning ancestors of later winners. Absolute-Best retention protects an incumbent and leaves that failure mode open.",
+      "suggested_resolution": "experiment_needed",
+      "suggested_target_section": "Verification Funnel and Shadow Audit"
+    },
+    {
+      "id": "ATK-6",
+      "severity": "fatal",
+      "frequency": "recurring",
+      "attack": "Finite replay and KV checksums cannot establish the stated universal strict losslessness guarantee.",
+      "why_unresolved": "Replay can establish token equality on the tested inputs and execution conditions. The author acknowledges batch-dependent drift and supplies no verified invariant envelope for each engine and model, including semantics for KV restore, truncation, and dropped requests. It is also unclear whether every performance baseline pays for the same determinism settings and must satisfy the same frozen reference.",
+      "suggested_resolution": "scope_narrowed",
+      "suggested_target_section": "Correctness Contract and Evaluation"
+    },
+    {
+      "id": "ATK-7",
+      "severity": "major",
+      "frequency": "recurring",
+      "attack": "A 10% hypervolume gain does not establish Pareto dominance.",
+      "why_unresolved": "Hypervolume depends on normalization, the reference point, and the tested load range. A larger value can coexist with inferior operating regions. The submission leaves those choices open and does not specify how completed throughput, rejected requests, queueing latency, and VRAM are measured under identical offered load.",
+      "suggested_resolution": "defend_in_main_text",
+      "suggested_target_section": "Performance Metrics and Pareto Evaluation"
+    },
+    {
+      "id": "ATK-8",
+      "severity": "major",
+      "frequency": "recurring",
+      "attack": "Session-ID disjointness and three arrival seeds cannot support the stated three-axis generalization claim.",
+      "why_unresolved": "Session disjointness does not exclude shared task templates or adaptation of anchors, prompts, memory, and pruning thresholds to the target setting. The design does not say which executor, architecture, and engine combinations are held out from development, or how it separates axis effects from workload and compatibility differences. Resampling requests within three arrival traces cannot justify confidence intervals across independent optimizer runs or deployment settings.",
+      "suggested_resolution": "experiment_needed",
+      "suggested_target_section": "Holdout Design and Statistical Analysis"
+    }
+  ]
+}

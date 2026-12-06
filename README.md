@@ -1,12 +1,15 @@
 # zgca-infra-deploy-speed-up
 
-## EvoInfra × Infra World Model (IWM)（当前主线）
+## EvoDeploy × InfraWM (IWM)（当前主线）
 
-以本地轻量小模型（`Qwen3.5-4B / 9B`）+ 真机实验记忆库构建自进化 **Infra World Model（IWM · 系统世界模型）**，在不修改冻结前沿大模型（`Codex` / `AGY`）权重的前提下，通过 **内循环（Steer 物理规划 → 受控合成 → Critique 0-GPU 脑内仿真拦截 → 两级真机验证 → Distill 误差校准）** 与 **外循环（SFT → OPD → Online GRPO）** 实现 AI Infra 自主进化，内置自动 HTML+SVG 可视化大屏。
+> 对外正式定名为 **`EvoDeploy`**（*Evolving Deployment Infra Optimization*）× **`EvoDeploy-Bench`** × **`InfraWM`**；内部 Python 包 `evoinfra/` 暂维持不变以保障在途实验零中断，对外开源前统一切换。
+
+以本地轻量小模型（`Qwen3.5-4B / 9B`）+ 真机实验记忆库构建自进化 **Infra World Model（`InfraWM` / IWM · 系统世界模型）**，在不修改冻结前沿大模型（`Codex` / `AGY`）权重的前提下，通过 **内循环（Steer 物理规划 → 受控合成 → Critique 0-GPU 脑内仿真拦截 → 两级真机验证 → Distill 误差校准）** 与 **外循环（SFT → OPD → Online GRPO）** 实现 AI 部署中间层自主进化，内置自动 HTML+SVG 可视化大屏。
 
 ### 核心规划与文档索引
 
-- **[90 天 CTO 总路线图（3 篇正交论文 × 商业交付 × 实习生分工）](evoinfra/ROADMAP.md)** —— Paper 1（`EvoInfra` Training-Free Framework）、Paper 2（`EvoInfraBench`）、Paper 3（`IWM` SFT/RL/OPD Training）与 90 天滚动计划
+- **[90 天 CTO 总路线图（3 篇正交论文 × 商业交付 × 实习生分工）](evoinfra/ROADMAP.md)** —— Paper 1（`EvoDeploy` Training-Free Framework）、Paper 2（`EvoDeploy-Bench`）、Paper 3（`InfraWM` SFT/OPD/RL Training）与 90 天滚动计划
+- **[任务 Scope、边界规格与竞品定位（SCOPE）](evoinfra/SCOPE.md)** —— 六大 Infra 优化问题域、无损/有损/应用层红线、FreeToken / Mem0 / OpenEvolve Harness 工单拆解、BP 竞品矩阵与外部 Infra Benchmark 对标
 - **[架构与三阶段设计文档](evoinfra/DESIGN.md)** —— IWM 双循环协议、`training_free → sft → rl` 三阶段门禁、54153（2×A100）物理隔离双卡拓扑与自动可视化
 - **[实习生招聘 JD（4 岗）](evoinfra/RECRUITING_JD.md)** —— 系统/多引擎评测、语料/基线评测、IWM 后训练（SFT/OPD/RL）、全栈可视化与开源生态
 - **[IWM 交互式概念与架构可视化（HTML）](evoinfra/docs/evoinfra_idea_visual.html)** —— 交互式切换 Steer / Critique / Distill 三大挂载点与实测帕累托前沿
