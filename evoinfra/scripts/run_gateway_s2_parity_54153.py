@@ -41,7 +41,9 @@ from evoinfra.runner import EvoInfraRunner
 
 ARM_PRESETS = {
     "evodeploy-heuristic-only": ("heuristic_ucb1", False),
+    "evodeploy-heuristic-uniform": ("heuristic_ucb1_uniform", False),
     "openevolve-deploy-matched": ("openevolve_matched", False),
+    "evodeploy-no-critique": ("no_critique", True),
     "evodeploy-full": ("full", True),
 }
 
@@ -193,7 +195,13 @@ def build_gateway_base_config(
 
 def run_arm(base_cfg: EvoInfraConfig, arm_name: str, out_root: Path) -> Dict[str, Any]:
     preset, uses_gpu0_slm = ARM_PRESETS[arm_name]
-    cfg = apply_ablation_preset(base_cfg, preset)
+    if preset == "heuristic_ucb1_uniform":
+        cfg = apply_ablation_preset(base_cfg, "heuristic_ucb1")
+        cfg.loop.archive_strategy = "uniform_subedit"
+    else:
+        cfg = apply_ablation_preset(base_cfg, preset)
+        if preset == "no_critique":
+            cfg.loop.max_critique_revisions = 0
     cfg.run_name = f"gw_parity_{arm_name.replace('-', '_')}"
     cfg.output_dir = str(out_root / arm_name)
     cfg.db_path = ""
@@ -277,16 +285,16 @@ def write_report(results: List[Dict[str, Any]], out_path: Path) -> None:
             f"| `{r['wall_seconds']:.1f}` | `{ld['gpu0_slm_seconds']:.1f}+{ld['gpu1_verifier_seconds']:.1f}` "
             f"| `${ld['total_usd']:.4f}` |"
         )
-    if "evodeploy-full" in by_arm:
+    if "evodeploy-heuristic-only" in by_arm:
         lines.append("")
         lines.append("## Pairwise Frontier Coverage (C-Metric)")
-        f_full = [tuple(p) for p in by_arm["evodeploy-full"]["norm_frontier"]]
-        for other in ("evodeploy-heuristic-only", "openevolve-deploy-matched"):
+        f_heur = [tuple(p) for p in by_arm["evodeploy-heuristic-only"]["norm_frontier"]]
+        for other in ("evodeploy-heuristic-uniform", "openevolve-deploy-matched", "evodeploy-no-critique", "evodeploy-full"):
             if other in by_arm:
                 f_oth = [tuple(p) for p in by_arm[other]["norm_frontier"]]
                 lines.append(
-                    f"- `C(evodeploy-full, {other}) = {compute_c_metric(f_full, f_oth):.3f}` | "
-                    f"`C({other}, evodeploy-full) = {compute_c_metric(f_oth, f_full):.3f}`"
+                    f"- `C(evodeploy-heuristic-only, {other}) = {compute_c_metric(f_heur, f_oth):.3f}` | "
+                    f"`C({other}, evodeploy-heuristic-only) = {compute_c_metric(f_oth, f_heur):.3f}`"
                 )
     out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
