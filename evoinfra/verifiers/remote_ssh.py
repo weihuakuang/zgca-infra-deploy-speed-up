@@ -115,36 +115,45 @@ class RemoteSSHVerifier:
         }
         cmd = self.build_ssh_command()
         t0 = time.monotonic()
-        try:
-            proc = subprocess.run(
-                cmd,
-                input=json.dumps(job, ensure_ascii=False),
-                text=True,
-                capture_output=True,
-                timeout=self.cfg.ssh_timeout_s,
-                check=False,
-            )
-            dt = time.monotonic() - t0
-            parsed = parse_framed_result(proc.stdout or "")
-            if parsed and "verify_result" in parsed:
-                res = VerifyResult.from_dict(parsed["verify_result"])
-                cost_dict = parsed.get("cost") or {}
-                cost = CostEntry.from_dict(cost_dict) if cost_dict else CostEntry(
-                    round_id=candidate.round_id,
-                    candidate_id=candidate.candidate_id,
-                    role="verifier",
-                    backend=self.name,
-                    model=f"{self.server.name}:gpu{self.server.verifier_gpu}",
-                    wall_time_s=round(dt, 2),
-                    gpu_seconds=round(dt, 2),
-                    ts=_utc_now(),
+        err = ""
+        for attempt in range(2):
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    input=json.dumps(job, ensure_ascii=False),
+                    text=True,
+                    capture_output=True,
+                    timeout=self.cfg.ssh_timeout_s,
+                    check=False,
                 )
-                return res, cost
+                dt = time.monotonic() - t0
+                parsed = parse_framed_result(proc.stdout or "")
+                if parsed and "verify_result" in parsed:
+                    res = VerifyResult.from_dict(parsed["verify_result"])
+                    cost_dict = parsed.get("cost") or {}
+                    cost = CostEntry.from_dict(cost_dict) if cost_dict else CostEntry(
+                        round_id=candidate.round_id,
+                        candidate_id=candidate.candidate_id,
+                        role="verifier",
+                        backend=self.name,
+                        model=f"{self.server.name}:gpu{self.server.verifier_gpu}",
+                        wall_time_s=round(dt, 2),
+                        gpu_seconds=round(dt, 2),
+                        ts=_utc_now(),
+                    )
+                    return res, cost
 
-            err = (proc.stderr or proc.stdout or f"ssh exited {proc.returncode}")[-800:]
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            dt = time.monotonic() - t0
-            err = str(exc)
+                err = (proc.stderr or proc.stdout or f"ssh exited {proc.returncode}")[-800:]
+                # Retry once on transient SSH transport drop (exit code 255, no framed output)
+                if proc.returncode == 255 and attempt == 0:
+                    time.sleep(2.0)
+                    continue
+                break
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                dt = time.monotonic() - t0
+                err = str(exc)
+                break
+        dt = time.monotonic() - t0
 
         return (
             VerifyResult(

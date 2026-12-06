@@ -79,6 +79,7 @@ class AgentGatewayPolicy:
         if run_id in self.admitted_last_ts:
             self.admitted_last_ts[run_id] = now
 
+    # EVOLVE-BLOCK-START
     def _can_admit_new(self, req: WaitingRequest, now: float) -> bool:
         if self.cfg.mode == "direct":
             return True
@@ -141,6 +142,7 @@ class AgentGatewayPolicy:
         self.total_inflight += 1
         self.inflight_by_run[chosen.run_id] = self.inflight_by_run.get(chosen.run_id, 0) + 1
         return chosen
+    # EVOLVE-BLOCK-END
 
 
 def run_stage1_smoke(cfg: PolicyConfig) -> Dict[str, object]:

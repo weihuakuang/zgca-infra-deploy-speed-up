@@ -184,7 +184,17 @@ class EvoInfraConfig:
 # ---------------------------------------------------------------------------
 # Built-in Ablation Matrix Presets (Zero Code Changes)
 # ---------------------------------------------------------------------------
-ABLATION_PRESETS = ("full", "large_only", "large_rag", "small_only", "no_critique", "heuristic")
+ABLATION_PRESETS = (
+    "full",
+    "large_only",
+    "large_rag",
+    "small_only",
+    "no_critique",
+    "heuristic",
+    "heuristic_ucb1",
+    "openevolve_matched",
+    "uniform_subedit",
+)
 
 
 def apply_ablation_preset(cfg: EvoInfraConfig, preset: str) -> EvoInfraConfig:
@@ -221,6 +231,28 @@ def apply_ablation_preset(cfg: EvoInfraConfig, preset: str) -> EvoInfraConfig:
         out.small_model.enable_steer = True
         out.small_model.enable_critique = True
         out.small_model.enable_distill = True
+    elif preset == "heuristic_ucb1":
+        # Kill Criterion 1 / D1 & D9: Roofline router + UCB1 over identical Typed Action DSL (0 SLM)
+        out.small_model.backend = "roofline_ucb1"
+        out.small_model.enable_steer = True
+        out.small_model.enable_critique = True
+        out.small_model.enable_distill = True
+        out.loop.include_memory_in_state = True
+    elif preset == "openevolve_matched":
+        # D2 & D8: Parity-locked deployment-aware OpenEvolve (same Codex, EVOLVE-BLOCK, StaticGate, 25s smoke, budget)
+        out.small_model.backend = "null"
+        out.small_model.enable_steer = False
+        out.small_model.enable_critique = False
+        out.small_model.enable_distill = False
+        out.loop.include_memory_in_state = True
+        out.loop.archive_strategy = "island"
+    elif preset == "uniform_subedit":
+        # D8 2x2 factorial: Memory On + ordinary uniform sub-edit crossover (vs HERO)
+        out.small_model.enable_steer = True
+        out.small_model.enable_critique = True
+        out.small_model.enable_distill = True
+        out.loop.include_memory_in_state = True
+        out.loop.archive_strategy = "uniform_subedit"
     else:
         raise ValueError(f"Unknown ablation preset {preset!r}; choose from {ABLATION_PRESETS}")
     return out

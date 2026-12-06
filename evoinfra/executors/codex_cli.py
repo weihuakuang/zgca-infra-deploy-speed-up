@@ -44,6 +44,54 @@ def _parse_codex_jsonl_usage(stdout: str) -> Tuple[int, int]:
     return prompt_toks, comp_toks
 
 
+def _extract_codex_jsonl_message(stdout: str) -> str:
+    """Fallback: extract the last assistant text from `codex exec --json` JSONL events."""
+    last_text = ""
+    for line in (stdout or "").splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            evt = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        item = evt.get("item") if isinstance(evt.get("item"), dict) else None
+        if item and item.get("type") in ("agent_message", "message"):
+            text = item.get("text") or item.get("content")
+            if isinstance(text, str) and text.strip():
+                last_text = text
+    return last_text
+
+
+def _extract_codex_error(stdout: str, stderr: str, returncode: int) -> str:
+    """Surface actionable Codex errors instead of leading plugin WARN lines."""
+    json_errors: List[str] = []
+    for line in (stdout or "").splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            evt = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        etype = str(evt.get("type", ""))
+        if etype in ("error", "turn.failed") or evt.get("error"):
+            msg = evt.get("message") or evt.get("error") or evt
+            json_errors.append(str(msg))
+    if json_errors:
+        return " | ".join(json_errors)[-500:]
+
+    stderr_lines = [
+        ln.strip()
+        for ln in (stderr or "").splitlines()
+        if ln.strip() and " WARN " not in ln
+    ]
+    if stderr_lines:
+        return "\n".join(stderr_lines)[-500:]
+    fallback = (stderr or stdout or f"codex exited with code {returncode}").strip()
+    return fallback[-500:]
+
+
 class CodexCLIExecutor:
     """Runs `codex exec` non-interactively with strict JSON Schema enforcement."""
 
@@ -114,7 +162,9 @@ class CodexCLIExecutor:
                 encoding="utf-8",
             )
             cmd = self.build_command(schema_path, out_path)
-            for _attempt in range(2):
+            total_prompt_toks = 0
+            total_comp_toks = 0
+            for attempt in range(3):
                 try:
                     proc = subprocess.run(
                         cmd,
@@ -125,18 +175,24 @@ class CodexCLIExecutor:
                         check=False,
                     )
                     stdout = proc.stdout or ""
+                    pt, ct = _parse_codex_jsonl_usage(stdout)
+                    total_prompt_toks += pt
+                    total_comp_toks += ct
                     if out_path.exists():
                         raw_message = out_path.read_text(encoding="utf-8")
-                        if raw_message.strip():
-                            err_msg = ""
-                            break
-                    if proc.returncode != 0:
-                        err_msg = (proc.stderr or stdout)[:500]
+                    if not raw_message.strip():
+                        raw_message = _extract_codex_jsonl_message(stdout)
+                    if raw_message.strip():
+                        err_msg = ""
+                        break
+                    err_msg = _extract_codex_error(stdout, proc.stderr or "", proc.returncode)
                 except (OSError, subprocess.TimeoutExpired) as exc:
                     err_msg = str(exc)
+                if attempt < 2:
+                    time.sleep(1.5 * (attempt + 1))
 
         dt = time.monotonic() - t0
-        prompt_toks, comp_toks = _parse_codex_jsonl_usage(stdout)
+        prompt_toks, comp_toks = total_prompt_toks, total_comp_toks
         parsed = extract_json_object(raw_message)
         payload = parsed.get("payload") if isinstance(parsed.get("payload"), dict) else {}
         if artifact_kind == ARTIFACT_PARAM_S1 and payload:

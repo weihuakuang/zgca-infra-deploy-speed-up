@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
+# EVOLVE-BLOCK-START
 # Tunable policy constants (baseline mirrors conservative 32K vLLM defaults)
 TARGET_SESSION_SLOTS = 16
 BLOCK_SIZE = 64
@@ -71,3 +72,4 @@ def build_runtime_policy(
         "scheduling_policy": "fcfs",
         "kv_cache_dtype": "auto",
     }
+# EVOLVE-BLOCK-END

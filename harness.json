@@ -4,7 +4,7 @@
   "defaults": {
     "studies_root": "./studies",
     "benchmark_adapter": "builtin:jsonl",
-    "runner_adapter": "builtin:mock",
+    "runner_adapter": "./harness_adapter.py:EvoDeployRunnerAdapter",
     "max_study_tokens": 2000000,
     "max_gpu_hours": 10.0,
     "eval_protocol": {
@@ -190,9 +190,228 @@
       },
       "max_cost_overhead_ratio": 0.1,
       "rationale": "Contrastive hardware memory + HERO sub-edit recombination avoids weakest-link regressions in multi-edit S2 patches and outperforms vanilla OpenEvolve / pure S1 tuning."
+    },
+    {
+      "prediction_id": "PRED-M2-HEURISTIC",
+      "module": "M2: Grammar-Constrained Typed Action DSL vs Roofline+UCB1 Heuristic (Kill Criterion 1)",
+      "target_arm": "evodeploy-guided-dsl",
+      "ref_arm": "evodeploy-heuristic-only",
+      "expected_overall_gain_min": 0.02,
+      "max_canary_regression": 0.02,
+      "expected_probe_deltas": {
+        "pareto_hypervolume": {
+          "direction": "up",
+          "min_delta": 0.02
+        }
+      },
+      "max_cost_overhead_ratio": 0.25,
+      "rationale": "Under Kill Criterion 1 (D1/D9), grammar-constrained SLM steering must outperform the frozen Roofline+UCB1 typed-action deterministic baseline on matched-cost Pareto hypervolume."
+    },
+    {
+      "prediction_id": "PRED-M3-PARITY",
+      "module": "M3: EvoDeploy Full vs Parity-Locked OpenEvolve-Deploy-Matched (D2/D8)",
+      "target_arm": "evodeploy-full",
+      "ref_arm": "openevolve-deploy-matched",
+      "expected_overall_gain_min": 0.03,
+      "max_canary_regression": 0.02,
+      "expected_probe_deltas": {
+        "pareto_hypervolume": {
+          "direction": "up",
+          "min_delta": 0.03
+        }
+      },
+      "max_cost_overhead_ratio": 0.25,
+      "rationale": "Under D2/D8, EvoDeploy (SLM + HERO + Critique) must outperform openevolve-deploy-matched sharing the exact same Codex executor, EVOLVE-BLOCK anchors, StaticGate, smoke verifier, and budget."
     }
   ],
-  "experiments": {},
+  "experiments": {
+    "BASE-HEURISTIC-UCB1-DEV": {
+      "kind": "baseline",
+      "study_id": "evodeploy_dev_v1",
+      "split_role": "dev",
+      "target_arm": "evodeploy-heuristic-only",
+      "engine_arm": "evodeploy-heuristic-only",
+      "subsets": [
+        "all"
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "params": {
+        "mode": "offline_sim",
+        "rounds": 3,
+        "candidates_per_round": 2
+      },
+      "budget": {
+        "max_tokens": 500000,
+        "max_gpu_hours": 2.0,
+        "max_wall_seconds": 3600
+      },
+      "objective": "Establish frozen competitive deterministic Roofline+UCB1 typed-action baseline on dev suite (Kill Criterion 1 / D1 & D9).",
+      "change_scope": "evoinfra/adapters/roofline_ucb1.py + harness_adapter.py",
+      "control": "Same Typed Action DSL, EVOLVE-BLOCK StaticGate, smoke verifier, and seeds; zero SLM.",
+      "acceptance": "Complete all dev items across seeds 0,1,2 with valid 3D Pareto HV and full-stack cost ledger.",
+      "decision_rule": "Freeze as calibration & Kill Criterion 1 reference before evaluating evodeploy-guided-dsl."
+    },
+    "BASE-OPENEVOLVE-MATCHED-DEV": {
+      "kind": "baseline",
+      "study_id": "evodeploy_dev_v1",
+      "split_role": "dev",
+      "target_arm": "openevolve-deploy-matched",
+      "engine_arm": "openevolve-deploy-matched",
+      "subsets": [
+        "all"
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "params": {
+        "mode": "offline_sim",
+        "rounds": 3,
+        "candidates_per_round": 2
+      },
+      "budget": {
+        "max_tokens": 500000,
+        "max_gpu_hours": 2.0,
+        "max_wall_seconds": 3600
+      },
+      "objective": "Establish parity-locked deployment-aware OpenEvolve baseline on dev suite (D2 & D8).",
+      "change_scope": "evoinfra/config.py (openevolve_matched) + harness_adapter.py",
+      "control": "Same executor, candidates/round, EVOLVE-BLOCK StaticGate, smoke verifier, island archive, and budget.",
+      "acceptance": "Complete all dev items across seeds 0,1,2 with valid 3D Pareto HV and zero protocol violations.",
+      "decision_rule": "Freeze as D2/D8 parity baseline for evodeploy-full comparison."
+    },
+    "EXP-EVODEPLOY-FULL-DEV": {
+      "kind": "candidate",
+      "claim_id": "C3",
+      "prediction_id": "PRED-M3-PARITY",
+      "study_id": "evodeploy_dev_v1",
+      "split_role": "dev",
+      "target_arm": "evodeploy-full",
+      "engine_arm": "evodeploy-full",
+      "subsets": [
+        "bad+canary",
+        "all"
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "params": {
+        "mode": "offline_sim",
+        "rounds": 3,
+        "candidates_per_round": 2
+      },
+      "budget": {
+        "max_tokens": 500000,
+        "max_gpu_hours": 2.0,
+        "max_wall_seconds": 3600
+      },
+      "objective": "Evaluate EvoDeploy full co-evolution loop (guided_json + HERO + 0-GPU Critique) vs openevolve-deploy-matched on dev suite.",
+      "change_scope": "evoinfra/runner.py + evoinfra/memory/archive.py + evoinfra/artifacts/patch_s2.py",
+      "control": "Compare against frozen BASE-OPENEVOLVE-MATCHED-DEV under identical seeds, EVOLVE-BLOCK gate, and full-stack cost ledger.",
+      "acceptance": "Meet PRED-M3-PARITY (+0.03 Pareto HV, <=2% canary regression) with strict_ok >= 1 per item.",
+      "decision_rule": "If confirmed on dev, promote to live_54153 real 2xA100 execution; otherwise diagnose via triage."
+    },
+    "BASE-HEURISTIC-UCB1-DEV-V2": {
+      "kind": "baseline",
+      "study_id": "evodeploy_dev_v1",
+      "split_role": "dev",
+      "target_arm": "evodeploy-heuristic-only",
+      "engine_arm": "evodeploy-heuristic-only",
+      "subsets": [
+        "all"
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "params": {
+        "mode": "offline_sim",
+        "rounds": 3,
+        "candidates_per_round": 2
+      },
+      "budget": {
+        "max_tokens": 500000,
+        "max_gpu_hours": 2.0,
+        "max_wall_seconds": 3600
+      },
+      "objective": "Run clean offline_sim Roofline+UCB1 typed-action baseline on dev suite after fixing EvalItem.payload & CellResult.simple signatures.",
+      "change_scope": "harness_adapter.py",
+      "control": "Same Typed Action DSL, EVOLVE-BLOCK StaticGate, smoke verifier, and seeds; zero SLM.",
+      "acceptance": "Complete all 18 dev cells with valid 3D Pareto HV and full-stack cost ledger.",
+      "decision_rule": "Freeze baseline and verify rh triage/report/brief end-to-end before live 54153 run."
+    },
+    "BASE-OPENEVOLVE-MATCHED-DEV-V2": {
+      "kind": "baseline",
+      "study_id": "evodeploy_dev_v1",
+      "split_role": "dev",
+      "target_arm": "openevolve-deploy-matched",
+      "engine_arm": "openevolve-deploy-matched",
+      "subsets": [
+        "all"
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "params": {
+        "mode": "offline_sim",
+        "rounds": 3,
+        "candidates_per_round": 2
+      },
+      "budget": {
+        "max_tokens": 500000,
+        "max_gpu_hours": 2.0,
+        "max_wall_seconds": 3600
+      },
+      "objective": "Run clean offline_sim parity-locked OpenEvolve baseline on dev suite.",
+      "change_scope": "harness_adapter.py",
+      "control": "Same executor, candidates/round, EVOLVE-BLOCK StaticGate, smoke verifier, island archive, and budget.",
+      "acceptance": "Complete all 18 dev cells with valid 3D Pareto HV.",
+      "decision_rule": "Freeze as D2/D8 parity baseline on dev study."
+    },
+    "EXP-EVODEPLOY-FULL-DEV-V2": {
+      "kind": "candidate",
+      "claim_id": "C3",
+      "prediction_id": "PRED-M3-PARITY",
+      "study_id": "evodeploy_dev_v1",
+      "split_role": "dev",
+      "target_arm": "evodeploy-full",
+      "engine_arm": "evodeploy-full",
+      "subsets": [
+        "bad+canary",
+        "all"
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "params": {
+        "mode": "offline_sim",
+        "rounds": 3,
+        "candidates_per_round": 2
+      },
+      "budget": {
+        "max_tokens": 500000,
+        "max_gpu_hours": 2.0,
+        "max_wall_seconds": 3600
+      },
+      "objective": "Validate end-to-end rh pipeline (triage, candidate run, prediction audit, briefing) on dev suite.",
+      "change_scope": "harness_adapter.py",
+      "control": "Compare against frozen BASE-OPENEVOLVE-MATCHED-DEV-V2 under identical seeds and full-stack cost ledger.",
+      "acceptance": "Complete all 18 dev cells cleanly and produce verified rh report + briefing artifacts.",
+      "decision_rule": "Offline simulator only validates harness mechanics; promote to real 54153 2xA100 study evodeploy_54153_dev_v1 for empirical Kill Criteria evaluation."
+    }
+  },
   "venue_landscape": {
     "domain": "Autonomous AI Deployment & LLM Serving Systems Optimization",
     "window_months": 12,
@@ -243,7 +462,8 @@
         "status": "validated_pilot",
         "study_ids": [],
         "prediction_ids": [
-          "PRED-M2-DSL"
+          "PRED-M2-DSL",
+          "PRED-M2-HEURISTIC"
         ]
       },
       {
@@ -271,7 +491,8 @@
         ],
         "ref_arm": "evodeploy-chat-json-4b",
         "prediction_ids": [
-          "PRED-M2-DSL"
+          "PRED-M2-DSL",
+          "PRED-M2-HEURISTIC"
         ]
       },
       {
@@ -301,7 +522,8 @@
         ],
         "ref_arm": "openevolve-vanilla",
         "prediction_ids": [
-          "PRED-M3-HERO"
+          "PRED-M3-HERO",
+          "PRED-M3-PARITY"
         ]
       },
       {
@@ -316,7 +538,8 @@
         ],
         "ref_arm": "codex-only",
         "prediction_ids": [
-          "PRED-M3-HERO"
+          "PRED-M3-HERO",
+          "PRED-M3-PARITY"
         ]
       }
     ],
@@ -386,7 +609,8 @@
           "evodeploy-heuristic-only"
         ],
         "prediction_ids": [
-          "PRED-M2-DSL"
+          "PRED-M2-DSL",
+          "PRED-M2-HEURISTIC"
         ]
       },
       {
@@ -400,7 +624,8 @@
           "evodeploy-island-no-hero"
         ],
         "prediction_ids": [
-          "PRED-M3-HERO"
+          "PRED-M3-HERO",
+          "PRED-M3-PARITY"
         ]
       },
       {

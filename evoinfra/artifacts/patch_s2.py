@@ -9,7 +9,8 @@ import ast
 import fnmatch
 import hashlib
 import json
-from typing import Any, Dict, List
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 from evoinfra.contracts import (
     ARTIFACT_PATCH_S2,
@@ -18,6 +19,9 @@ from evoinfra.contracts import (
     HardwareProfile,
     TaskSpec,
 )
+
+EVOLVE_BLOCK_START = "# EVOLVE-BLOCK-START"
+EVOLVE_BLOCK_END = "# EVOLVE-BLOCK-END"
 
 FORBIDDEN_PATH_PREFIXES = (
     "bench/",
@@ -60,6 +64,64 @@ def check_python_ast(source: str, filename: str = "<patch>") -> List[str]:
             if name in FORBIDDEN_CALLS:
                 errs.append(f"Forbidden call {name!r} in {filename}:{getattr(node, 'lineno', 0)}")
     return errs
+
+
+def _extract_non_evolve_segments(source: str) -> Optional[List[str]]:
+    """Return list of immutable code segments outside EVOLVE-BLOCK-START/END pairs, or None if no markers."""
+    lines = source.splitlines()
+    if not any(EVOLVE_BLOCK_START in ln for ln in lines):
+        return None
+    segments: List[str] = []
+    cur: List[str] = []
+    in_block = False
+    for ln in lines:
+        if EVOLVE_BLOCK_START in ln:
+            if in_block:
+                return []  # malformed nested start
+            cur.append(ln.rstrip())
+            segments.append("\n".join(cur))
+            cur = []
+            in_block = True
+        elif EVOLVE_BLOCK_END in ln:
+            if not in_block:
+                return []  # malformed unmatched end
+            in_block = False
+            cur.append(ln.rstrip())
+        elif not in_block:
+            cur.append(ln.rstrip())
+    if in_block:
+        return []  # unclosed block
+    segments.append("\n".join(cur))
+    return segments
+
+
+def check_evolve_block_integrity(
+    baseline_source: str,
+    candidate_source: str,
+    filename: str = "<patch>",
+) -> List[str]:
+    """Enforce OE-01: if baseline defines EVOLVE-BLOCK markers, all lines outside blocks must stay identical."""
+    base_segs = _extract_non_evolve_segments(baseline_source)
+    if base_segs is None:
+        return []
+    if not base_segs:
+        return [f"Baseline {filename} has malformed EVOLVE-BLOCK markers"]
+    cand_segs = _extract_non_evolve_segments(candidate_source)
+    if cand_segs is None:
+        return [f"Candidate {filename} removed required EVOLVE-BLOCK-START/END markers"]
+    if not cand_segs:
+        return [f"Candidate {filename} has malformed/unclosed EVOLVE-BLOCK markers"]
+    if len(cand_segs) != len(base_segs):
+        return [
+            f"Candidate {filename} changed EVOLVE-BLOCK count "
+            f"(expected {len(base_segs) - 1}, got {len(cand_segs) - 1})"
+        ]
+    for idx, (b_seg, c_seg) in enumerate(zip(base_segs, cand_segs)):
+        if b_seg != c_seg:
+            return [
+                f"Candidate {filename} modified immutable code outside EVOLVE-BLOCK (segment {idx})"
+            ]
+    return []
 
 
 def _matches_whitelist(path: str, whitelist: List[str]) -> bool:
@@ -130,5 +192,22 @@ class PatchS2Adapter:
                 ast_errors.extend(check_python_ast(content, filename=path))
         errors.extend(ast_errors)
         checks.append({"name": "python_ast_gate", "ok": not ast_errors})
+
+        # 3. OE-01: EVOLVE-BLOCK immutable-outside-block boundary enforcement
+        block_errors: List[str] = []
+        base_files = (task.baseline_payload or {}).get("files") or {}
+        for path, content in files.items():
+            base_src = base_files.get(path)
+            if base_src is None:
+                disk_path = Path(path)
+                if disk_path.is_file():
+                    try:
+                        base_src = disk_path.read_text(encoding="utf-8")
+                    except OSError:
+                        base_src = None
+            if isinstance(base_src, str) and EVOLVE_BLOCK_START in base_src:
+                block_errors.extend(check_evolve_block_integrity(base_src, content, filename=path))
+        errors.extend(block_errors)
+        checks.append({"name": "evolve_block_gate", "ok": not block_errors})
 
         return GateResult(passed=len(errors) == 0, checks=checks, errors=errors)

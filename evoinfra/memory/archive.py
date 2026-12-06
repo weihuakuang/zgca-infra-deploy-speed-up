@@ -147,6 +147,30 @@ class HeroRecombinerArchive(ParetoArchive):
         return super().select_anchor(round_idx)
 
 
+class UniformSubEditArchive(ParetoArchive):
+    """D8 control: ordinary uniform sub-edit crossover across two verified parents (non-HERO)."""
+
+    name: str = "uniform_subedit"
+
+    def __init__(self, task: TaskSpec, baseline_payload: Dict[str, Any]) -> None:
+        super().__init__(task, baseline_payload)
+        self.baseline_payload = dict(baseline_payload)
+
+    def select_anchor(self, round_idx: int) -> Tuple[str, Dict[str, Any], Dict[str, Any]]:
+        elites = [e for e in self.frontier(limit=6) if e.get("id") != "baseline"]
+        if round_idx > 0 and round_idx % 2 == 1 and len(elites) >= 2:
+            pa = elites[0]["payload"]
+            pb = elites[1]["payload"]
+            mixed = dict(self.baseline_payload)
+            keys = sorted(set(pa.keys()) | set(pb.keys()))
+            for i, k in enumerate(keys):
+                src = pa if (i + round_idx) % 2 == 0 else pb
+                if k in src:
+                    mixed[k] = src[k]
+            return f"uniform_xover_r{round_idx}", mixed, dict(elites[0]["metrics"])
+        return super().select_anchor(round_idx)
+
+
 def make_archive(strategy: str, task: TaskSpec, baseline_payload: Dict[str, Any]) -> ArchiveProtocol:
     if strategy == "pareto":
         return ParetoArchive(task, baseline_payload)
@@ -154,4 +178,6 @@ def make_archive(strategy: str, task: TaskSpec, baseline_payload: Dict[str, Any]
         return IslandArchive(task, baseline_payload)
     if strategy == "hero":
         return HeroRecombinerArchive(task, baseline_payload)
+    if strategy == "uniform_subedit":
+        return UniformSubEditArchive(task, baseline_payload)
     raise ValueError(f"Unknown archive strategy: {strategy!r}")

@@ -15,6 +15,7 @@ from evoinfra.contracts import (
     CRITIQUE_REJECT,
     CRITIQUE_REVISE,
     VERDICT_CRITIQUE_REJECT,
+    VERDICT_EXEC_FAIL,
     VERDICT_OK,
     VERDICT_SKIPPED,
     VERDICT_STATIC_FAIL,
@@ -226,6 +227,14 @@ class EvoInfraRunner:
                     self.store.insert_cost(exec_cost)
 
                     gate_res = self.artifact_adapter.static_gate(candidate, self.cfg.task, self.cfg.hardware)
+                    if not candidate.payload and candidate.rationale.startswith(("codex_error:", "agy_error:")):
+                        critique = CritiqueDecision(
+                            verdict=CRITIQUE_REJECT,
+                            win_prob=0.0,
+                            risk_flags=["executor_transport_error"],
+                            feedback=candidate.rationale,
+                        )
+                        break
 
                     if self.cfg.small_model.enable_critique:
                         critique, crit_cost = self.small_adapter.critique(state, adapter_packet, candidate, gate_res)
@@ -246,7 +255,19 @@ class EvoInfraRunner:
                 assert candidate is not None and gate_res is not None
 
                 # Decide whether candidate reaches GPU verification
-                if not gate_res.passed:
+                exec_transport_error = (
+                    not candidate.payload
+                    and candidate.rationale.startswith(("codex_error:", "agy_error:"))
+                )
+                if exec_transport_error:
+                    verify_res = VerifyResult(
+                        run_id=f"exec_err_{cand_id}",
+                        candidate_id=cand_id,
+                        verdict=VERDICT_EXEC_FAIL,
+                        reward=0.0,
+                        error=candidate.rationale,
+                    )
+                elif not gate_res.passed:
                     stats["static_fails"] += 1
                     verify_res = VerifyResult(
                         run_id=f"skip_{cand_id}",
@@ -285,9 +306,13 @@ class EvoInfraRunner:
                     if verify_res.verdict == VERDICT_OK:
                         stats["strict_ok"] += 1
 
-                # Hook 3: Small Model DISTILL (only on verified or failed-gate evidence)
+                # Hook 3: Small Model DISTILL (skip skipped duplicates and transient executor CLI errors)
                 lesson = None
-                if self.cfg.small_model.enable_distill and verify_res.verdict not in (VERDICT_SKIPPED,):
+                if (
+                    self.cfg.small_model.enable_distill
+                    and verify_res.verdict not in (VERDICT_SKIPPED,)
+                    and not exec_transport_error
+                ):
                     lesson, dist_cost = self.small_adapter.distill(
                         state, adapter_packet, candidate, critique, verify_res
                     )

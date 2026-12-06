@@ -25,7 +25,11 @@ from evoinfra.contracts import (
 )
 from evoinfra.evolution import export_dpo_jsonl, export_grpo_jsonl, export_sft_jsonl
 from evoinfra.executors import AGYCLIExecutor, CodexCLIExecutor
-from evoinfra.executors.codex_cli import _parse_codex_jsonl_usage
+from evoinfra.executors.codex_cli import (
+    _extract_codex_error,
+    _extract_codex_jsonl_message,
+    _parse_codex_jsonl_usage,
+)
 from evoinfra.memory import ExperimentStore
 from evoinfra.runner import EvoInfraRunner
 
@@ -138,6 +142,20 @@ class TestCLIExecutorBuilders(unittest.TestCase):
 
         jsonl = '{"type":"turn.completed","usage":{"input_tokens":1200,"output_tokens":300}}\n'
         self.assertEqual(_parse_codex_jsonl_usage(jsonl), (1200, 300))
+
+        noisy_stderr = (
+            "2026-12-05T13:02:55Z  WARN codex_skills::interface: icon noise\n" * 10
+            + "ERROR: upstream 503 service unavailable\n"
+        )
+        err = _extract_codex_error("", noisy_stderr, 1)
+        self.assertIn("503 service unavailable", err)
+        self.assertNotIn("WARN codex_skills", err)
+
+        err_jsonl = '{"type":"turn.failed","error":"rate limit exceeded"}\n'
+        self.assertIn("rate limit exceeded", _extract_codex_error(err_jsonl, noisy_stderr, 1))
+
+        msg_jsonl = '{"type":"item.completed","item":{"type":"agent_message","text":"{\\"rationale\\":\\"ok\\",\\"payload\\":{}}"}}\n'
+        self.assertIn('"rationale":"ok"', _extract_codex_jsonl_message(msg_jsonl))
 
         agy = AGYCLIExecutor(LargeExecutorConfig(backend="agy", model="gemini", effort="high", sandbox="plan"))
         acmd = agy.build_command("hello", Path("/tmp/s.json"))
