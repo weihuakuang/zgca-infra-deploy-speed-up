@@ -1,0 +1,433 @@
+{
+  "version": 1,
+  "digest": "67b38310781412f9761ea31a0093928a8468cdcc7279599f29444fd04b926dc1",
+  "baseline": {
+    "config_file": "harness.json",
+    "research_digest": "b736146e4a7ecf2a60a64fec580406c0c79566afea23887283515dd923898c75",
+    "venue_landscape": {
+      "domain": "Post-Training Small Language Models as Calibrated World & Decision Models for Real-Hardware Systems Optimization",
+      "window_months": 12,
+      "target_venues": [
+        "ICML 2026/2027",
+        "NeurIPS 2026/2027",
+        "ICLR 2027"
+      ],
+      "venues_checked": [
+        {
+          "venue": "ICLR 2026 (Accepted & OpenReview)",
+          "stage": "accepted",
+          "crowding": "high",
+          "typical_workload": "OPSD/VOPD distillation + calibrated verifiers across 2+ model sizes and OOD splits, with ECE/Brier/AUROC + compute-matched baselines",
+          "high_score_preferences": [
+            "Principled calibration + distillation objectives (e.g., OPSD, VOPD, CAPO)",
+            "Strict compute/cost parity and non-neural surrogate comparisons",
+            "Zero-shot cross-domain transfer proving non-memorization"
+          ],
+          "common_rejection_reasons": [
+            "Evaluating critics on accuracy alone without calibration (ECE/false-reject cost)",
+            "Missing strong lightweight/tabular surrogates (e.g., XGBoost)",
+            "Tiny dataset overfitting or train/test template leakage"
+          ]
+        },
+        {
+          "venue": "ICML 2025/2026 (Accepted / Spotlight)",
+          "stage": "accepted",
+          "crowding": "high",
+          "typical_workload": "Execution-grounded critic & RL post-training (ExecuCritic, Critique-GRPO), stepwise ablation ladder (SFT -> OPD -> RL), 95% CI",
+          "high_score_preferences": [
+            "Moving beyond binary pass/fail RLVR to calibrated continuous risk & diagnostic signals",
+            "Demonstrating sample efficiency under expensive real-world verification",
+            "Honest ablations isolating each post-training stage"
+          ],
+          "common_rejection_reasons": [
+            "Toy CPU-only unit-test benchmarks without real physical cost",
+            "Unbilled critic/SLM inference overhead hiding true net cost",
+            "Conflating SFT data scaling with RL/distillation algorithmic gains"
+          ]
+        },
+        {
+          "venue": "NeurIPS 2025/2026 (Accepted / Submissions)",
+          "stage": "accepted",
+          "crowding": "medium",
+          "typical_workload": "Real-GPU LLM systems optimization (LMSysDojo, InferenceBench, A2Optimizer), lossless verification, multi-stack hardware generalization",
+          "high_score_preferences": [
+            "Real-hardware grounding without handcrafted cluster simulators",
+            "Full-stack cost accounting and reproducible open benchmarks",
+            "Cross-engine (vLLM -> SGLang) and cross-architecture (Dense -> MoE) transfer"
+          ],
+          "common_rejection_reasons": [
+            "Reliance on handcrafted discrete-event simulators with unverified sim-to-real fidelity",
+            "Single-engine or single-model evaluation",
+            "Ignoring amortized offline post-training cost vs. online deployment savings"
+          ]
+        }
+      ],
+      "positioning_guidance": "Target ICML/NeurIPS/ICLR main algorithm track by bridging the exact gap between calibrated code-verifier post-training (ExecuCritic/Critique-GRPO/CAPO, CPU unit tests only) and real-GPU serving optimization (LMSysDojo/EvoDeploy). Anchor directly on Paper 1's empirically proven zero-shot 4B failure (KC1/KC2: 3.36x cost blowup), prove neural code-diff advantage over XGBoost/embedding surrogates, enforce strict four-way OOD splits (unseen patches, unseen seeds, unseen SGLang engine, unseen 67GB MoE), and account for both online GPU0 rent and offline training amortization."
+    },
+    "story": {
+      "problem_formulation": "Given a frozen foundation model M, unmodified upstream serving engine E (vLLM/SGLang), real hardware topology H (2xA100-80GB), and multi-turn offered-load trace W, learn a calibrated Dual-Head Small Language Model InfraWM f_theta = (pi_theta, V_theta) (4B backbone + LoRA) strictly from verified real-hardware trajectories (zero simulators) that (1) predicts continuous Pareto deltas and calibrated strict-pass/regression probabilities from (telemetry_state, S2_code_diff) for <50ms batch pre-screening of K candidate patches, and (2) outputs typed Action-DSL plans and cost-aware routing decisions maximizing lossless 3D Pareto hypervolume under full-stack GPU0+GPU1+API cost accounting.",
+      "assumptions": [
+        {
+          "id": "A1",
+          "statement": "Frozen zero-shot 4B SLMs fail under full-stack GPU0 billing: they trail deterministic Roofline+UCB1 steering (0.1866 vs 0.2184 HV) and falsely reject 3/4 valid patches as hard critics (3.36x total cost blowup).",
+          "validation_evidence": "Empirically established in Paper 1 (EvoDeploy) Table 4 on live 2xA100-80GB GPUs.",
+          "status": "supported",
+          "study_ids": [],
+          "prediction_ids": []
+        },
+        {
+          "id": "A2",
+          "statement": "Lightweight tabular/AST surrogates (XGBoost) cannot semantically evaluate novel stateful S2 middleware code diffs or generalize zero-shot across unseen serving engines (vLLM -> SGLang).",
+          "validation_evidence": "Controlled Critic benchmark comparing XGBoost, Code-Embedding MLP, zero-shot 4B, and InfraWM-Critic on unseen S2 diffs and SGLang OOD.",
+          "status": "pending",
+          "study_ids": [],
+          "prediction_ids": [
+            "PRED-M1-CRITIC"
+          ]
+        },
+        {
+          "id": "A3",
+          "statement": "Privileged post-execution hardware telemetry provides dense on-policy distillation signal (PT-OPD) that achieves higher sample efficiency and better calibration than offline SFT or sparse-reward GRPO under expensive 60-120s GPU rollouts.",
+          "validation_evidence": "Controlled same-budget post-training ladder (SFT vs Standard GRPO vs PT-OPD vs PT-OPD+CA-GRPO).",
+          "status": "pending",
+          "study_ids": [],
+          "prediction_ids": [
+            "PRED-M2-OPD"
+          ]
+        }
+      ],
+      "claims": [
+        {
+          "id": "C1",
+          "statement": "InfraWM-Critic outperforms zero-shot 4B and non-neural surrogates (XGBoost, Code-Embedding MLP) on unseen S2 code diffs and cross-engine OOD splits, achieving ECE <= 0.08 and reducing valid-patch false rejects from 75% to <= 10% at <50ms batch latency.",
+          "min_studies": 1,
+          "min_models": 1,
+          "require_publication_full": true,
+          "study_ids": [],
+          "target_arms": [
+            "infrawm-4b-critic"
+          ],
+          "ref_arm": "xgb-telemetry-ast",
+          "prediction_ids": [
+            "PRED-M1-CRITIC"
+          ]
+        },
+        {
+          "id": "C2",
+          "statement": "Privileged-Telemetry On-Policy Distillation (PT-OPD) combined with Calibration-Aware Hardware-Grounded GRPO (CA-GRPO) outperforms offline SFT and standard GRPO under equal real-hardware trajectory budgets.",
+          "min_studies": 1,
+          "min_models": 1,
+          "require_publication_full": true,
+          "study_ids": [],
+          "target_arms": [
+            "infrawm-4b-ptopd",
+            "infrawm-4b-full"
+          ],
+          "ref_arm": "sft-only-4b",
+          "prediction_ids": [
+            "PRED-M2-OPD"
+          ]
+        },
+        {
+          "id": "C3",
+          "statement": "Under identical full-stack GPU0+GPU1+API billing and strict lossless verification, end-to-end InfraWM-4B flips Paper 1's zero-shot 4B failure and strictly surpasses both deterministic Roofline+UCB1 and EvoDeploy-Hybrid across three paired holdout seeds.",
+          "min_studies": 1,
+          "min_models": 1,
+          "require_publication_full": true,
+          "study_ids": [],
+          "target_arms": [
+            "infrawm-4b-full"
+          ],
+          "ref_arm": "evodeploy-hybrid",
+          "prediction_ids": [
+            "PRED-M3-E2E"
+          ]
+        },
+        {
+          "id": "C4",
+          "statement": "InfraWM-4B trained solely on vLLM dense-8B trajectories transfers zero-shot with calibrated risk and positive Pareto net gain onto unseen SGLang 0.5.9 RadixAttention, 67GB sparse MoE (Qwen3.6-35B-A3B), and unseen frontier executor (AGY).",
+          "min_studies": 1,
+          "min_models": 2,
+          "require_publication_full": true,
+          "study_ids": [],
+          "target_arms": [
+            "infrawm-4b-full"
+          ],
+          "ref_arm": "evodeploy-hybrid",
+          "prediction_ids": [
+            "PRED-M3-E2E"
+          ]
+        }
+      ],
+      "contributions": [
+        {
+          "id": "K1",
+          "statement": "Calibrated Dual-Head Infrastructure World Model (M1): joint Huber + pairwise ranking + Brier/ECE pretraining over real-GPU (telemetry, S2 code diff) trajectories enabling <50ms risk-gated Top-K patch pre-screening.",
+          "linked_claims": [
+            "C1"
+          ],
+          "linked_modules": [
+            "M1"
+          ]
+        },
+        {
+          "id": "K2",
+          "statement": "Privileged-Telemetry On-Policy Distillation & Calibration-Aware GRPO (M2+M3): turning sparse, expensive GPU rollouts into dense Action-DSL supervision and full-stack cost-aware routing without handcrafted simulators.",
+          "linked_claims": [
+            "C2",
+            "C3"
+          ],
+          "linked_modules": [
+            "M2",
+            "M3"
+          ]
+        },
+        {
+          "id": "K3",
+          "statement": "Real-Hardware Trajectory Corpus & Zero-Shot Cross-Stack Verification: >=1,200 real-GPU positive/negative trajectories with four-way OOD splits demonstrating net full-stack dominance over training-free SOTA and cross-engine/MoE transfer.",
+          "linked_claims": [
+            "C3",
+            "C4"
+          ],
+          "linked_modules": [
+            "M1",
+            "M2",
+            "M3"
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "M1",
+          "name": "Calibrated Code+Telemetry Dual-Head Critic",
+          "design_role": "Predicts continuous Pareto deltas and calibrated strict/regression probabilities from (telemetry_state, S2_code_diff) for <50ms Top-K batch pre-screening with low false-reject rate.",
+          "target_arm": "infrawm-4b-critic",
+          "ablation_arms": [
+            "zeroshot-4b-crit",
+            "zeroshot-4b-platt-calibrated",
+            "xgb-telemetry-ast",
+            "code-embed-mlp",
+            "uncalibrated-critic-4b"
+          ],
+          "prediction_ids": [
+            "PRED-M1-CRITIC"
+          ]
+        },
+        {
+          "id": "M2",
+          "name": "Privileged-Telemetry On-Policy Distillation (PT-OPD)",
+          "design_role": "Distills post-execution telemetry-conditioned teacher Action-DSL distributions onto student on-policy trajectories for high sample efficiency.",
+          "target_arm": "infrawm-4b-ptopd",
+          "ablation_arms": [
+            "sft-only-4b",
+            "best-of-n-outcome-sft-4b",
+            "unprivileged-opd-4b",
+            "standard-grpo-4b"
+          ],
+          "prediction_ids": [
+            "PRED-M2-OPD"
+          ]
+        },
+        {
+          "id": "M3",
+          "name": "Calibration-Aware Hardware-Grounded GRPO & Cost-Aware Router",
+          "design_role": "Optimizes Action-DSL policy and dynamic execution routing under full-stack GPU0+GPU1+API dollar penalties and calibration regularization.",
+          "target_arm": "infrawm-4b-full",
+          "ablation_arms": [
+            "rule-router-with-infrawm-critic",
+            "infrawm-policy-with-xgb-critic",
+            "infrawm-4b-no-cost-penalty",
+            "evodeploy-hybrid",
+            "roofline-ucb1"
+          ],
+          "prediction_ids": [
+            "PRED-M3-E2E"
+          ]
+        }
+      ],
+      "known_boundaries": [
+        "Stage-0 hypothesis discipline: Paper 1 empirically proves zero-shot 4B failures (KC1/KC2); InfraWM post-training gains (C1-C4) remain pre-registered hypotheses until verified on live 2xA100-80GB hardware.",
+        "Offline trajectory collection and LoRA post-training incur a one-time GPU-hour amortization cost; online net savings are reported under BOTH dedicated full-wallclock GPU0 ($1.64/hr, Paper 1 parity) and active-duty GPU0 billing alongside exact deployment break-even counts.",
+        "On pure low-dimensional S1 scalar knob sweeps (<10 flags), lightweight tabular/Bayesian surrogates (SMAC3/XGBoost) remain competitive; InfraWM's neural advantage targets semantic S2 middleware code diffs and cross-stack transfer.",
+        "Counterfactual hardware labels are filtered by a measured 2*sigma_hw hardware-noise deadzone to avoid fitting replay jitter; trace-level lossless equivalence holds within declared invariant envelope E on single-node 2xA100-80GB."
+      ],
+      "preemptive_defenses": [
+        {
+          "id": "D1",
+          "source": "rh_debate_panel",
+          "severity": "fatal",
+          "attack": "Why use a 4B neural LLM Critic when 1ms XGBoost/LightGBM, frozen code-embedding MLP, or validation Platt-scaled zero-shot 4B could screen patches more cheaply?",
+          "frequency": "recurring",
+          "resolution": "experiment_needed",
+          "evidence_refs": [
+            "C1",
+            "M1",
+            "PRED-M1-CRITIC"
+          ],
+          "target_section": "Sec 4.2 Fully-Verified Pool Critic Benchmark (Main Text)",
+          "main_text_hook": "**Single-Component Critic Swap vs. Tabular and Platt-Calibrated Zero-Shot Baselines.** (Report Top-k HV regret, Best-Patch Recall, Spearman rho, AUROC, Brier, ECE on fully verified candidate pools at matched GPU1 quota.)",
+          "placement_status": "planned"
+        },
+        {
+          "id": "D2",
+          "source": "rh_debate_panel",
+          "severity": "fatal",
+          "attack": "Full-stack cost & GPU0 residency: does reserved GPU0 rent plus offline training cost erase online GPU1 savings, and what is the tail latency of batch pre-screening?",
+          "frequency": "recurring",
+          "resolution": "experiment_needed",
+          "evidence_refs": [
+            "C3",
+            "M3",
+            "PRED-M3-E2E"
+          ],
+          "target_section": "Sec 4.4 Full-Stack Parity, Tail Latency & Break-Even Analysis (Main Text)",
+          "main_text_hook": "**Full-Stack Online Parity (Dedicated & Active-Duty GPU0) and Offline Training Break-Even.** (Report p50/p99 batch pre-screen latency, Paper 1 exact GPU0 full-wallclock parity, and break-even deployment count.)",
+          "placement_status": "planned"
+        },
+        {
+          "id": "D3",
+          "source": "rh_debate_panel",
+          "severity": "fatal",
+          "attack": "Overfitting, template leakage, and noisy counterfactual hardware labels on a ~1,200-sample dataset.",
+          "frequency": "recurring",
+          "resolution": "experiment_needed",
+          "evidence_refs": [
+            "C1",
+            "C4"
+          ],
+          "target_section": "Sec 4.1 Noise-Margin Labeling & Four-Way Leakage-Free Splits (Main Text)",
+          "main_text_hook": "**Noise-Margin Labeling (2*sigma_hw Deadzone) and Zero-Shot OOD Transfer Under Frozen Source Thresholds.** (Separate ID, unseen-template, SGLang 0.5.9, and 67GB MoE splits with no target-domain threshold retuning.)",
+          "placement_status": "planned"
+        },
+        {
+          "id": "D4",
+          "source": "rh_debate_panel",
+          "severity": "major",
+          "attack": "Isolate PT-OPD privileged telemetry from outcome-filtered Best-of-N SFT and extra teacher compute; specify exact conditioning prefix, KL direction, and CA-GRPO calibration-drift probe.",
+          "frequency": "recurring",
+          "resolution": "experiment_needed",
+          "evidence_refs": [
+            "C2",
+            "M2",
+            "M3",
+            "PRED-M2-OPD"
+          ],
+          "target_section": "Sec 3.2-3.3 Formal Objectives & Sec 4.3 Equal-Budget Post-Training Ladder (Main Text)",
+          "main_text_hook": "**Decoupling Privileged Telemetry from Outcome Filtering and Calibration Drift.** (Student conditioned strictly on pre-execution s_t; teacher Action-DSL KL vs. matched-compute Best-of-N SFT & Unprivileged OPD; online Brier calibration penalty on held-out calibration probe.)",
+          "placement_status": "planned"
+        },
+        {
+          "id": "D5",
+          "source": "rh_debate_panel",
+          "severity": "major",
+          "attack": "False-reject rate (<=10%) alone hides Top-k truncation opportunity loss; evaluate Top-k Best-Patch Recall and HV Regret on fully verified candidate pools.",
+          "frequency": "recurring",
+          "resolution": "experiment_needed",
+          "evidence_refs": [
+            "C1",
+            "M1",
+            "PRED-M1-CRITIC"
+          ],
+          "target_section": "Sec 4.2 Fully-Verified Pool Critic Benchmark (Main Text)",
+          "main_text_hook": "**Top-k Screening Recall and Opportunity-Loss Regret Curves.** (Plot HV Regret vs. GPU1 quota k=1..K on fully verified candidate pools.)",
+          "placement_status": "planned"
+        },
+        {
+          "id": "D6",
+          "source": "rh_debate_panel",
+          "severity": "major",
+          "attack": "Does the learned Cost-Aware Router add real value over a simple rule-based threshold/stopping router paired with InfraWM-Critic?",
+          "frequency": "recurring",
+          "resolution": "experiment_needed",
+          "evidence_refs": [
+            "C3",
+            "M3",
+            "PRED-M3-E2E"
+          ],
+          "target_section": "Sec 4.4 Routing Ablation (Main Text)",
+          "main_text_hook": "**Learned Cost-Aware Routing vs. Rule-Based Threshold Router.** (Direct ablation holding InfraWM-Critic fixed; prune learned router if rule-based router ties under parity.)",
+          "placement_status": "planned"
+        }
+      ]
+    },
+    "predictions": [
+      {
+        "prediction_id": "PRED-M1-CRITIC",
+        "module": "M1: Calibrated Code+Telemetry Dual-Head Critic",
+        "target_arm": "infrawm-4b-critic",
+        "ref_arm": "xgb-telemetry-ast",
+        "expected_bad_gain_min": 0.1,
+        "max_canary_regression": 0.01,
+        "expected_subslice_gains": {
+          "unseen_patch": {
+            "min_delta": 0.1
+          },
+          "sglang": {
+            "min_delta": 0.12
+          }
+        },
+        "expected_probe_deltas": {
+          "ece": {
+            "direction": "down",
+            "min_delta": 0.1
+          },
+          "false_reject_rate": {
+            "direction": "down",
+            "min_delta": 0.5
+          }
+        },
+        "max_cost_overhead_ratio": 0.1,
+        "rationale": "Joint Huber + ranking + Brier/ECE training over real-GPU (telemetry, S2 code diff) pairs enables calibrated <50ms batch pre-screening that outperforms tabular surrogates on unseen code diffs and cuts false rejects from 75% to <=10%."
+      },
+      {
+        "prediction_id": "PRED-M2-OPD",
+        "module": "M2: Privileged-Telemetry On-Policy Distillation (PT-OPD)",
+        "target_arm": "infrawm-4b-ptopd",
+        "ref_arm": "sft-only-4b",
+        "expected_bad_gain_min": 0.02,
+        "max_canary_regression": 0.005,
+        "expected_subslice_gains": {
+          "multi_turn_kv_thrash": {
+            "min_delta": 0.02
+          }
+        },
+        "expected_probe_deltas": {
+          "sample_efficiency_ratio": {
+            "direction": "up",
+            "min_delta": 1.5
+          }
+        },
+        "max_cost_overhead_ratio": 0.05,
+        "rationale": "Conditioning an on-policy teacher on realized post-execution GPU telemetry yields dense token-level Action-DSL supervision without simulator bias, outperforming offline SFT and sparse-reward GRPO."
+      },
+      {
+        "prediction_id": "PRED-M3-E2E",
+        "module": "M3: Calibration-Aware Hardware-Grounded GRPO & Cost-Aware Router",
+        "target_arm": "infrawm-4b-full",
+        "ref_arm": "evodeploy-hybrid",
+        "expected_bad_gain_min": 0.015,
+        "max_canary_regression": 0.005,
+        "expected_subslice_gains": {
+          "holdout_3seed": {
+            "min_delta": 0.015
+          },
+          "sglang_ood": {
+            "min_delta": 0.01
+          }
+        },
+        "expected_probe_deltas": {
+          "prescreen_pruning_rate": {
+            "direction": "up",
+            "min_delta": 0.7
+          },
+          "full_stack_usd": {
+            "direction": "down",
+            "min_delta": 0.03
+          }
+        },
+        "max_cost_overhead_ratio": 0.0,
+        "rationale": "Under full-stack GPU0+GPU1+API billing, combining calibrated batch pre-screening with cost-aware routing flips Paper 1's zero-shot 4B loss into a net Pareto dominance gain over both Roofline+UCB1 and EvoDeploy-Hybrid."
+      }
+    ]
+  }
+}

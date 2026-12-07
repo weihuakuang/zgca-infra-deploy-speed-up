@@ -1,0 +1,19 @@
+{
+  "experiment_id": "EXP-P3-NOISE-LORA-01",
+  "host": "54153 (NVIDIA A100-SXM4-80GB GPU0)",
+  "env": "/vepfs-mlp2/xts001/400119/miniconda3/envs/cot-cu128 (torch 2.11+cu128, transformers 5.12.1, peft 0.19.1)",
+  "status": "PASS",
+  "model_path": "/vepfs-mlp2/xts001/400119/zgca-deploy-bench/models/Qwen3.5-4B",
+  "lora_targets": ["down_proj", "gate_proj", "in_proj_qkv", "k_proj", "o_proj", "out_proj", "q_proj", "up_proj", "v_proj"],
+  "trainable_params": 27918336,
+  "total_params": 4233669632,
+  "trainable_pct": 0.6594,
+  "load_s": 5.49,
+  "train_3step_losses": [3.03658, 1.56379, 1.37392],
+  "peak_vram_gb": 11.93,
+  "batch16_seq_len": 512,
+  "batch16_latency_p50_ms": 1064.0,
+  "batch16_latency_p99_ms": 1065.2,
+  "per_candidate_p50_ms": 66.5,
+  "note": "Measured on pure-PyTorch linear_attn fallback (without fla/causal-conv1d). ~1500x faster than 16 real GPU1 replays (~1600s)."
+}

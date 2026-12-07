@@ -1,0 +1,6 @@
+{
+  "pooled_sigma_hw": 0.008225,
+  "deadzone_2sigma": 0.01645,
+  "degrees_of_freedom": 22,
+  "n_repeated_code_groups": 6
+}

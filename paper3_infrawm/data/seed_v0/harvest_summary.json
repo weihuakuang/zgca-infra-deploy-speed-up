@@ -1,0 +1,40 @@
+{
+  "total_real_records": 150,
+  "gateway_s2_records": 85,
+  "unique_gateway_code_hashes": 51,
+  "by_workload": {
+    "agent_tool": 41,
+    "agent_gateway": 85,
+    "demo_agent_kv_s2": 24
+  },
+  "by_verdict": {
+    "ok": 135,
+    "critique_reject": 8,
+    "exec_fail": 2,
+    "static_fail": 5
+  },
+  "gateway_by_split": {
+    "holdout_3seed_vllm": 27,
+    "dev_id_vllm": 26,
+    "ood_vllm_agy": 8,
+    "ood_vllm_35b_moe": 6,
+    "ood_sglang_35b_moe_agy": 9,
+    "ood_sglang_qwen3_8b": 9
+  },
+  "gateway_by_engine": {
+    "vllm": 67,
+    "sglang": 18
+  },
+  "gateway_by_model": {
+    "qwen3_8b": 64,
+    "llama31_8b": 6,
+    "qwen36_35b_moe": 15
+  },
+  "gateway_with_critique_prob": 85,
+  "gateway_hv3_stats": {
+    "min": 0.0,
+    "max": 0.326912,
+    "n_positive_delta_hv": 49,
+    "n_nonpositive_delta_hv": 36
+  }
+}
