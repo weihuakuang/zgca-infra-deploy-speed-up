@@ -1,0 +1,32 @@
+{
+  "inferred_problem_formulation": "Given a frozen LLM, an upstream serving engine, and an offered-load replay trace W, search jointly over allowlisted engine settings (S1) and editable middleware blocks (S2) without retraining or forking the engine. Under common time, cost, and GPU constraints, return a verified Pareto frontier that maximizes steady-state SLA goodput and minimizes queueing-inclusive end-to-end p99 latency and peak VRAM. Admission requires exact temperature-zero token agreement with a reference, KV checksum agreement, and full replay completion with zero drops or truncation.",
+  "inferred_motivation": "Figure 1 illustrates three failure modes. Six neighboring vLLM configurations show only 0.8% spread in end-to-end p99, and a larger batch violates token parity. Free-chat guidance from a 4B model proposes illegal or regressive settings and shows little reward improvement. Blind restarts can consume GPU time on failed runs, and bundling good and bad edits can discard a useful change. The shown OpenEvolve comparison labels two of three seeds as collapses.",
+  "inferred_contributions": [
+    "Joint evolution of upstream engine settings and allowlisted middleware edits, with each candidate carrying both an S1 configuration and an S2 patch.",
+    "Schema-constrained action steering for a local small language model, initialized from a Roofline+UCB1 baseline and connected to a pluggable executor.",
+    "A verification funnel that combines static preflight, memory-grounded critique, a 25-second isolated smoke test, and exclusive-GPU full-drain replay for strict Pareto archive admission.",
+    "Non-parametric memory that feeds rejection reasons and measured outcomes back into steering, plus HERO crossover that recombines promising S1 and S2 components from different parents.",
+    "An evaluation protocol with shared resource caps, separate measurement windows, a three-seed paired holdout, and reported zero-edit economic-goodput comparisons against live direct serving."
+  ],
+  "inferred_method_overview": "Start from the round-zero Roofline+UCB1 baseline. A local 4B or 9B model uses a guided JSON schema to issue an allowlisted engine directive and identify an editable middleware block. A pluggable executor produces the paired configuration and patch. StaticGate checks the pair, a memory-grounded critique screens it for risk, and an isolated worktree smoke test checks multi-turn liveness. Survivors undergo exclusive-GPU full-drain replay on disjoint arrival seeds. The replay measures steady-state SLA goodput, arrival-to-completion p99, and peak VRAM, and checks token parity, KV integrity, and completion. Candidates that pass the strict checks can enter the Pareto archive. Rejection reasons and verified telemetry feed later rounds, and HERO can seed another round by combining promising components from different parents.",
+  "teaser_takeaway": "Figure 1 connects three observed search failures to joint tuning, typed steering, and staged verification with crossover, then reports median holdout hypervolume of 0.210 versus 0.205 for Roofline+UCB1 and separate zero-edit gains of 10.5× to 24.6× over direct serving.",
+  "overview_takeaway": "Figure 2 shows how typed directives become paired engine and middleware edits, how progressively more expensive checks determine archive eligibility, and how the results feed the next search round.",
+  "confusions_and_guesses": [
+    "The title says “Two-Stage Co-Evolution,” while Figure 2 shows two search axes and a three-stage funnel plus preflight. The two stages named in the title are unidentified.",
+    "S2 is identified by the EVOLVE-BLOCK marker. The figures leave its editable behaviors and the specific change behind the 0.7% to 73.2% KV-hit increase unspecified.",
+    "The division of labor among Roofline, UCB1, the local SLM, and the executor after round zero is unclear. The action reward and the units behind +0.013 and +0.358 are also unspecified.",
+    "HERO illustrates successful S1 and S2 components coming from different parents. The figure leaves open how component-level credit is assigned when evaluations score pairs, how islands are formed, and how “Absolute Best (No Regression)” is defined for three conflicting objectives.",
+    "The figure leaves open how pre-GPU stages identify dominated candidates, which resources the smoke test uses, and what denominator supports “0% GPU Waste.”",
+    "The caps are named without values, and the replay description leaves the reference E, the scope of the token and KV checks, the SLA thresholds, and peak VRAM aggregation unspecified.",
+    "The holdout plot claims three paired wins, but seed identities are visually indistinguishable. Hypervolume normalization and its reference point are unspecified, so the plotted median difference is hard to interpret.",
+    "The zero-edit chart names live direct serving as the denominator. What is reused without edits, how economic goodput is calculated, and how the target-specific direct-serving baselines and costs are matched remain unclear."
+  ],
+  "visual_issues": [
+    "Figure 1 gives the task definition, three diagnostic comparisons, and two results charts similar visual weight. Dense annotations and nested boxes make it difficult to identify the primary takeaway at paper scale.",
+    "In Figure 2, the two arrows from the executor stop at the funnel boundary around the lower stages, leaving the intended connection to StaticGate visually unresolved.",
+    "Figure 2 routes long dashed feedback lines around and between columns. The rejection path crosses the Stage 2 to Stage 3 path, and the reader has to trace the orange return paths to distinguish verified feedback from memory-to-steering feedback.",
+    "In Figure 1, the median diamond can cover the middle seed dot. Identical dot styles and absent seed links make the claimed pairings invisible.",
+    "Small axis labels, dense subtitles, and low-contrast pale fills and dashed guides lose legibility quickly when the figures are reduced."
+  ],
+  "text_density_assessment": "slide_like_overcrowded"
+}

@@ -1,0 +1,58 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "inferred_problem_formulation": {
+      "type": "string"
+    },
+    "inferred_motivation": {
+      "type": "string"
+    },
+    "inferred_contributions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "inferred_method_overview": {
+      "type": "string"
+    },
+    "teaser_takeaway": {
+      "type": "string"
+    },
+    "overview_takeaway": {
+      "type": "string"
+    },
+    "confusions_and_guesses": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "visual_issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "text_density_assessment": {
+      "type": "string",
+      "enum": [
+        "clean_visual",
+        "moderate_text",
+        "slide_like_overcrowded"
+      ]
+    }
+  },
+  "required": [
+    "inferred_problem_formulation",
+    "inferred_motivation",
+    "inferred_contributions",
+    "inferred_method_overview",
+    "teaser_takeaway",
+    "overview_takeaway",
+    "confusions_and_guesses",
+    "visual_issues",
+    "text_density_assessment"
+  ]
+}

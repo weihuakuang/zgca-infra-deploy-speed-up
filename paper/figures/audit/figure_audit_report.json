@@ -1,0 +1,204 @@
+{
+  "schema_version": "1.0",
+  "audited_at": "2026-12-07T02:50:53+00:00",
+  "round": 3,
+  "reader_backend": "codex",
+  "judge_backend": "codex",
+  "teaser_path": "/Users/wk/orca/workspaces/zgca-ai4ai-infra/sauger/paper/figures/fig1_teaser.png",
+  "overview_path": "/Users/wk/orca/workspaces/zgca-ai4ai-infra/sauger/paper/figures/fig2_overview.png",
+  "contract_path": "/Users/wk/orca/workspaces/zgca-ai4ai-infra/sauger/paper/figures/audit/story_only_contract.json",
+  "plan_markdown_path": "/Users/wk/orca/workspaces/zgca-ai4ai-infra/sauger/paper/figures/audit/FIGURE_PAIR_PLAN.md",
+  "blind_read_path": "/Users/wk/orca/workspaces/zgca-ai4ai-infra/sauger/paper/figures/audit/blind_read_r3.json",
+  "judge_path": "/Users/wk/orca/workspaces/zgca-ai4ai-infra/sauger/paper/figures/audit/judge_r3.json",
+  "contract": {
+    "schema_version": "1.0",
+    "created_at": "2026-12-07T02:48:52+00:00",
+    "scope_policy": "story_only",
+    "excluded_context": [
+      "full_manuscript_prose",
+      "level3_implementation_constants",
+      "hyperparameters_and_optimizers",
+      "internal_arm_or_run_ids",
+      "raw_experiment_tables"
+    ],
+    "title": "EvoDeploy: Training-Free Two-Stage Co-Evolution for Lossless LLM Serving Deployment",
+    "ground_truth": {
+      "problem_formulation": "Given a frozen foundation model, fixed 2xA100-80GB hardware topology, and an offered-load serving trace W (specifying exact arrival timestamps t_arrive, multi-turn session dependencies, agentic tool_wait pauses, long-context prefill/decode sequences, and MoE memory pressure), find a joint middleware deployment configuration x in S1 x S2—where S1 denotes upstream engine knobs and S2 denotes whitelisted EVOLVE-BLOCK middleware code patches (request scheduling, KV retention/offload, bandwidth-adaptive MoE offload)—that maximizes the 3-objective Pareto frontier over: (1) SLA-compliant goodput (completed output tokens/s from requests meeting pre-registered per-workload TTFT/TPOT deadlines within the fixed steady-state window [t_warm, t_arr_end], while all requests still execute to 100% lossless full-drain completion; drain-inclusive makespan throughput reported separately as a secondary diagnostic), (2) queueing-inclusive E2E p99 latency from t_arrive (minimized; TTFT p99 reported in raw slices), and (3) synchronized NVML peak VRAM (minimized). Frontiers are evaluated via baseline-normalized Pareto hypervolume using frozen pre-registered objective scaling and nadir reference point r_ref (strictly worse than default_engine; any configuration violating G_strict=1 or r_ref contributes 0 HV, and an empty feasible frontier yields HV=0), pairwise frontier coverage (C-metric), and raw fixed-VRAM/fixed-SLA operating slices, subject to an audited trace-level greedy lossless contract G_strict(x; W, E)=1 within the engine/model's declared deterministic invariant envelope E (zero token mismatches against the frozen reference under per-request and concurrent T=0 full-drain replay, exact KV offload/restore checksum equality, zero silent prompt/output truncation, 0% dropped/errored requests, and identical determinism flags across all baselines). All arms run under a locked Resource Parity Contract: shared dual caps (per-run wall-clock T_max and full-stack dollar cap B_max), exclusive single-slot evaluation on GPU1 (concurrency=1 across every arm), full wall-clock GPU0 billing at a pre-published cloud $/hr rate for EvoDeploy's local 4B/9B SLM (with baselines permitted equivalent dollar spend on frontier API tokens within B_max), mandatory billing of all retries, worktree builds, and engine cold-restarts, binding-cap tags plus realized resource ledgers and anytime HV curves at common time/dollar checkpoints, offline post-hoc shadow-audit isolation, cold-start M3 memory, and symmetric anchor/verifier/telemetry access, without fine-tuning model weights or modifying upstream engine architectures.",
+      "motivation": "Pure S1 parameter tuning hits a tight plateau on agentic workloads (observed 0.8% E2E spread across 6 neighboring vLLM configs), making S2 middleware code evolution necessary for joint latency-VRAM breakthroughs.; Unconstrained zero-shot 4B SLMs in free Chat-JSON mode hallucinate illegal knobs/policies and can mislead frontier coding agents (observed Case 1 regression to seqs=8), motivating grammar-constrained Typed Action DSL + physical static gates.; Unconstrained frontier coding agents and vanilla OpenEvolve waste most GPU budget on restarts, brittle final-state regressions, and weakest-link multi-edit patches (corroborated by InferenceBench 2026.05).",
+      "claims": [
+        "C1: Grammar-constrained Typed Action DSL (vLLM guided_json dynamically bound to allowed_knobs/EVOLVE-BLOCK whitelist) eliminates zero-shot 4B/9B schema and field hallucinations and turns a misleading chat-mode SLM into a net-positive steering controller without weight fine-tuning.",
+        "C2: The 3-stage hybrid verification funnel (AST/EVOLVE-BLOCK/Roofline StaticGate + memory-grounded 0-GPU SLM Critique + isolated worktree 25s smoke test) cuts wasted GPU trial seconds by >=40% while preserving low false-reject rates (audited via shadow evaluation) and strictly protecting best-seen lossless deployments.",
+        "C3: Unified S1+S2 evolution with non-parametric hardware memory and HERO sub-edit recombination breaks the S1 tuning plateau and outperforms default engines, matched-budget SMAC/TPE, unconstrained Codex/AGY, heuristic-only gates, and vanilla OpenEvolve on Pareto hypervolume across equal wall-clock and equal total dollar budgets.",
+        "C4: EvoDeploy generalizes across frontier coding executors (Codex, AGY, Claude Code), model architectures (Dense + MoE), and inference engines (vLLM + SGLang) while enforcing deterministic per-token strict_lossless guarantees."
+      ],
+      "contributions": [
+        "K1: Diagnose why unconstrained coding agents and chat-mode zero-shot SLMs underperform on lossless deployment optimization (S1 plateau, batch>8192 strict numerical drift, chat-mode hallucination/misguidance, restart cost).",
+        "K2: Design EvoDeploy, a training-free dual-model co-evolution harness combining grammar-constrained Typed Action DSL, EVOLVE-BLOCK/Roofline static gates, non-parametric hardware memory with HERO sub-edit recombination, and a 3-stage 0-GPU/smoke/full lossless verification funnel.",
+        "K3: Demonstrate consistent Pareto and sample-efficiency gains across multi-turn agent, burst, long-context, and MoE workloads, across multiple frontier executors and engines, under unified total-cost (API $ + GPU $) and strict lossless accounting."
+      ],
+      "method_overview": "Unified S1+S2 Manifold & EVOLVE-BLOCK/Roofline StaticGate: Unifies engine knobs (S1) and whitelisted middleware code blocks (S2) while blocking frozen-path edits, unsafe AST calls, and hard VRAM violations before any GPU launch.; Grammar-Constrained Typed Action DSL (guided_json): Compresses zero-shot 4B/9B steering output into a dynamically bound finite Action DSL, eliminating illegal parameter/policy hallucinations without fine-tuning.; Non-Parametric Hardware Memory & HERO Sub-Edit Recombiner: Retains contrastive win/loss hardware lessons, AST constant profiles, and hard guardrails; recombines winning sub-edits across islands to avoid weakest-link patch collapse.; 3-Stage Lossless Funnel (0-GPU Critique + 25s Smoke + Isolated GPU Replay): Prunes weak/unsafe candidates before expensive multi-minute GPU restarts, protects Absolute Best against regressions, and enforces per-token strict_lossless + KV checksum gates.",
+      "high_level_modules": [
+        {
+          "name": "Unified S1+S2 Manifold & EVOLVE-BLOCK/Roofline StaticGate",
+          "role": "Unifies engine knobs (S1) and whitelisted middleware code blocks (S2) while blocking frozen-path edits, unsafe AST calls, and hard VRAM violations before any GPU launch."
+        },
+        {
+          "name": "Grammar-Constrained Typed Action DSL (guided_json)",
+          "role": "Compresses zero-shot 4B/9B steering output into a dynamically bound finite Action DSL, eliminating illegal parameter/policy hallucinations without fine-tuning."
+        },
+        {
+          "name": "Non-Parametric Hardware Memory & HERO Sub-Edit Recombiner",
+          "role": "Retains contrastive win/loss hardware lessons, AST constant profiles, and hard guardrails; recombines winning sub-edits across islands to avoid weakest-link patch collapse."
+        },
+        {
+          "name": "3-Stage Lossless Funnel (0-GPU Critique + 25s Smoke + Isolated GPU Replay)",
+          "role": "Prunes weak/unsafe candidates before expensive multi-minute GPU restarts, protects Absolute Best against regressions, and enforces per-token strict_lossless + KV checksum gates."
+        }
+      ]
+    },
+    "figure_roles": {
+      "teaser": {
+        "figure_id": "fig1_teaser",
+        "responsibility": "Make the Problem Formulation, Motivation (why prior work fails), and high-level Contribution shift visually legible BEFORE reading the method.",
+        "must_show": [
+          "Problem Formulation: Given a frozen foundation model, fixed 2xA100-80GB hardware topology, and an offered-load serving trace W (specifying exact arrival timestamps t_arrive, multi-turn session dependencies, agentic tool_wait pauses, long-context prefill/decode sequences, and MoE memory pressure), find a joint middleware deployment configuration x in S1 x S2—where S1 denotes upstream engine knobs and S2 denotes whitelisted EVOLVE-BLOCK middleware code patches (request scheduling, KV retention/offload, bandwidth-adaptive MoE offload)—that maximizes the 3-objective Pareto frontier over: (1) SLA-compliant goodput (completed output tokens/s from requests meeting pre-registered per-workload TTFT/TPOT deadlines within the fixed steady-state window [t_warm, t_arr_end], while all requests still execute to 100% lossless full-drain completion; drain-inclusive makespan throughput reported separately as a secondary diagnostic), (2) queueing-inclusive E2E p99 latency from t_arrive (minimized; TTFT p99 reported in raw slices), and (3) synchronized NVML peak VRAM (minimized). Frontiers are evaluated via baseline-normalized Pareto hypervolume using frozen pre-registered objective scaling and nadir reference point r_ref (strictly worse than default_engine; any configuration violating G_strict=1 or r_ref contributes 0 HV, and an empty feasible frontier yields HV=0), pairwise frontier coverage (C-metric), and raw fixed-VRAM/fixed-SLA operating slices, subject to an audited trace-level greedy lossless contract G_strict(x; W, E)=1 within the engine/model's declared deterministic invariant envelope E (zero token mismatches against the frozen reference under per-request and concurrent T=0 full-drain replay, exact KV offload/restore checksum equality, zero silent prompt/output truncation, 0% dropped/errored requests, and identical determinism flags across all baselines). All arms run under a locked Resource Parity Contract: shared dual caps (per-run wall-clock T_max and full-stack dollar cap B_max), exclusive single-slot evaluation on GPU1 (concurrency=1 across every arm), full wall-clock GPU0 billing at a pre-published cloud $/hr rate for EvoDeploy's local 4B/9B SLM (with baselines permitted equivalent dollar spend on frontier API tokens within B_max), mandatory billing of all retries, worktree builds, and engine cold-restarts, binding-cap tags plus realized resource ledgers and anytime HV curves at common time/dollar checkpoints, offline post-hoc shadow-audit isolation, cold-start M3 memory, and symmetric anchor/verifier/telemetry access, without fine-tuning model weights or modifying upstream engine architectures.",
+          "Motivation / Bottleneck Contrast (Baseline Failure vs. Proposed Shift): Pure S1 parameter tuning hits a tight plateau on agentic workloads (observed 0.8% E2E spread across 6 neighboring vLLM configs), making S2 middleware code evolution necessary for joint latency-VRAM breakthroughs.; Unconstrained zero-shot 4B SLMs in free Chat-JSON mode hallucinate illegal knobs/policies and can mislead frontier coding agents (observed Case 1 regression to seqs=8), motivating grammar-constrained Typed Action DSL + physical static gates.; Unconstrained frontier coding agents and vanilla OpenEvolve waste most GPU budget on restarts, brittle final-state regressions, and weakest-link multi-edit patches (corroborated by InferenceBench 2026.05).",
+          "Core Contribution Intuition: K1: Diagnose why unconstrained coding agents and chat-mode zero-shot SLMs underperform on lossless deployment optimization (S1 plateau, batch>8192 strict numerical drift, chat-mode hallucination/misguidance, restart cost)."
+        ],
+        "anti_patterns": [
+          "No full architecture box-spaghetti or Level-3 hyperparameters",
+          "No explanatory paragraphs, summary slogans, or slide-style bullet walls",
+          "No defensive workflow labels (e.g., 'illustrative', 'proposed only')"
+        ]
+      },
+      "overview": {
+        "figure_id": "fig2_overview",
+        "responsibility": "Show the actual Method Overview (Input -> Core Transformation/Modules -> Output) with clear directional data/control flows and visual emphasis on the paper's Contributions.",
+        "must_show": [
+          "End-to-End Method Flow: Unified S1+S2 Manifold & EVOLVE-BLOCK/Roofline StaticGate: Unifies engine knobs (S1) and whitelisted middleware code blocks (S2) while blocking frozen-path edits, unsafe AST calls, and hard VRAM violations before any GPU launch.; Grammar-Constrained Typed Action DSL (guided_json): Compresses zero-shot 4B/9B steering output into a dynamically bound finite Action DSL, eliminating illegal parameter/policy hallucinations without fine-tuning.; Non-Parametric Hardware Memory & HERO Sub-Edit Recombiner: Retains contrastive win/loss hardware lessons, AST constant profiles, and hard guardrails; recombines winning sub-edits across islands to avoid weakest-link patch collapse.; 3-Stage Lossless Funnel (0-GPU Critique + 25s Smoke + Isolated GPU Replay): Prunes weak/unsafe candidates before expensive multi-minute GPU restarts, protects Absolute Best against regressions, and enforces per-token strict_lossless + KV checksum gates.",
+          "Visualized Contribution: K1: Diagnose why unconstrained coding agents and chat-mode zero-shot SLMs underperform on lossless deployment optimization (S1 plateau, batch>8192 strict numerical drift, chat-mode hallucination/misguidance, restart cost).",
+          "Visualized Contribution: K2: Design EvoDeploy, a training-free dual-model co-evolution harness combining grammar-constrained Typed Action DSL, EVOLVE-BLOCK/Roofline static gates, non-parametric hardware memory with HERO sub-edit recombination, and a 3-stage 0-GPU/smoke/full lossless verification funnel.",
+          "Visualized Contribution: K3: Demonstrate consistent Pareto and sample-efficiency gains across multi-turn agent, burst, long-context, and MoE workloads, across multiple frontier executors and engines, under unified total-cost (API $ + GPU $) and strict lossless accounting.",
+          "Claim-to-Mechanism Anchor: C1: Grammar-constrained Typed Action DSL (vLLM guided_json dynamically bound to allowed_knobs/EVOLVE-BLOCK whitelist) eliminates zero-shot 4B/9B schema and field hallucinations and turns a misleading chat-mode SLM into a net-positive steering controller without weight fine-tuning.",
+          "Claim-to-Mechanism Anchor: C2: The 3-stage hybrid verification funnel (AST/EVOLVE-BLOCK/Roofline StaticGate + memory-grounded 0-GPU SLM Critique + isolated worktree 25s smoke test) cuts wasted GPU trial seconds by >=40% while preserving low false-reject rates (audited via shadow evaluation) and strictly protecting best-seen lossless deployments.",
+          "Claim-to-Mechanism Anchor: C3: Unified S1+S2 evolution with non-parametric hardware memory and HERO sub-edit recombination breaks the S1 tuning plateau and outperforms default engines, matched-budget SMAC/TPE, unconstrained Codex/AGY, heuristic-only gates, and vanilla OpenEvolve on Pareto hypervolume across equal wall-clock and equal total dollar budgets."
+        ],
+        "anti_patterns": [
+          "No decorative unlabeled cards or repeated near-identical boxes",
+          "No Level-3 layer dimensions/learning rates unless essential to the core contribution",
+          "No full-sentence caption text embedded inside the artwork"
+        ]
+      }
+    }
+  },
+  "blind_read": {
+    "inferred_problem_formulation": "Given a frozen LLM, an upstream serving engine with designated editable code blocks, a workload trace W, and a strict replay envelope E, search jointly over allowlisted engine knobs (S1) and code-block patches (S2). The search runs on two A100-80GB GPUs under shared time and dollar caps, with GPU0 assigned to the billed steering SLM and GPU1 reserved for one verifier at a time. The output is a Pareto archive that maximizes steady-state SLA goodput, minimizes queueing-inclusive end-to-end p99 latency, and minimizes peak VRAM. Archive entry requires full-drain replay with token parity, a KV checksum check, and zero drops.",
+    "inferred_motivation": "The teaser diagnoses three failures. A six-setting S1 sweep shows only 0.8% spread in end-to-end p99, and a larger batch setting is marked as breaking T=0. Free-form chat proposes both an invalid knob and a setting that causes a regression. Restart-heavy search wastes attempts on OOMs or failures, and a bad sub-edit can cause a combined patch to be dropped. The proposed remedies pair knob changes with code changes, constrain proposals with typed actions, and screen candidates before GPU replay while retaining useful sub-edits.",
+    "inferred_contributions": [
+      "A joint search space over allowlisted serving knobs and designated code blocks, with a guided_json SLM producing typed actions for a coding executor.",
+      "A Round-0 Roofline+UCB1 warm-start that supplies a typed-action anchor and an initial hypervolume floor at zero SLM cost.",
+      "A verification funnel that runs static checks, memory-grounded critique, and a 25-second worktree smoke test before isolated full-drain replay, with strict admission to a three-objective Pareto archive.",
+      "A feedback loop that records early rejects and replay telemetry, uses HERO to recombine useful sub-edits from different patches, and protects a best archive entry.",
+      "A matched-budget, paired three-seed holdout comparison and a transfer evaluation spanning executor, engine, model family, and architecture."
+    ],
+    "inferred_method_overview": "Round 0 takes a frozen stack and trace and runs Roofline+UCB1 to establish a starting point. In each subsequent round, the guided_json SLM proposes an S1 knob action and an S2 patch directive. A coding executor turns them into a joint candidate. StaticGate checks the AST, the designated edit block, and estimated VRAM. Candidates then pass memory-grounded critique and a 25-second isolated worktree smoke test before reaching full-drain replay on GPU1 with disjoint seeds. Goodput is scored in the steady-state window, and p99 latency includes queueing from arrival. Candidates that pass the strict gate enter the Pareto archive. Early rejection logs and replay telemetry feed hardware memory, and the HERO example shows accepted sub-edits from two patches being recombined and fed back into proposal generation. The archive is shown as the source for drop-in deployment.",
+    "teaser_takeaway": "The teaser maps three search failures to EvoDeploy’s remedies and reports a median holdout hypervolume of 0.210 versus 0.205 for Roofline+UCB1 and 0.142 for OpenEvolve-Matched, whose best seed reaches 0.270.",
+    "overview_takeaway": "The overview shows a Roofline+UCB1 warm-start followed by recurring typed knob-and-code proposals, staged screening, and full-drain verification, with rejection logs and replay telemetry feeding later rounds.",
+    "confusions_and_guesses": [
+      "T=0 and the replay envelope E are named without an operational definition. The figures list token parity, a KV checksum, full drain, and zero drops, but leave the reference run, comparison scope, and any tolerances unclear.",
+      "The warm-start arrow appears to carry a typed-action anchor into Stage II. Its label is partially obscured, and the destination and handoff payload are unclear. The figure also leaves the combination of deterministic roofline analysis and UCB1 unexplained.",
+      "The typed S2 output is labeled an open patch directive. The figure does not show what the schema constrains, what the executor can change inside an EVOLVE-BLOCK, or how those patches are applied to the upstream engine without an engine fork.",
+      "The critique is labeled a 0-GPU pre-screen and shadow-audited. Its implementation, rejection criterion, audit procedure, and relationship to the billed steering SLM are unspecified.",
+      "The HERO example suggests that successful admit and rank sub-edits can be salvaged independently. The figures leave their meaning, how success is attributed to each sub-edit, how islands are formed, and how a recombination is selected unclear.",
+      "The early-reject log has branches from preflight, critique, and smoke. The route for a replay failure or strict-gate failure is unclear, as is whether failed replay telemetry can inform subsequent rounds.",
+      "The teaser does not identify what +0.013 and +0.358 measure, or the conditions behind the KV hit-rate jump. The +48.3% label appears to reference OpenEvolve-Matched, but the figure leaves that comparator implicit.",
+      "The holdout panel plots one scalar hypervolume per method and seed. The underlying three-objective frontier, its normalization and reference point, and the criterion for seed collapse are not shown. The transfer matrix also leaves C, the $/$ denominator, and what exactly transfers with zero edits undefined."
+    ],
+    "visual_issues": [
+      "Figure 2’s warm-start connector stops visually at the Stage II boundary, where its label is partly covered. This obscures the transition between the two main stages.",
+      "Figure 2’s red dashed rejection route crosses the blue pass path above Stage 3 without a junction cue. The candidate and feedback labels are rotated and crowded into narrow gutters.",
+      "Figure 1’s dashed seed-pairing lines cross between methods. The OpenEvolve-Matched row also changes from orange to red for two points without explaining that color change in the legend.",
+      "The S1 plateau mini-plot omits axis ticks and units. Its near-flat shape conveys the diagnosis, but the reader cannot recover the scale or identify the six tested settings.",
+      "Both figures use many nested cards, chips, colored borders, and secondary captions. Full-size labels are mostly readable, but the small annotations, legend, and transfer table are likely to become hard to read at paper scale."
+    ],
+    "text_density_assessment": "slide_like_overcrowded"
+  },
+  "verdict": {
+    "overall_verdict": "NEEDS_POLISH",
+    "ready_for_paper": false,
+    "dimensions": {
+      "problem_formulation": {
+        "status": "PARTIAL",
+        "reader_got": "The reader recovered the frozen model, joint S1 knob and S2 patch search, dual resource caps, single-slot verification, three Pareto objectives, and full-drain admission.",
+        "gap_or_error": "The reader could not identify the frozen greedy reference, the per-request and concurrent comparison scopes, or the exact checks inside the deterministic envelope. The reader also missed the middleware-only boundary and the fixed hypervolume normalization and reference point.",
+        "fix_target": "both"
+      },
+      "motivation": {
+        "status": "PASS",
+        "reader_got": "The reader linked the S1 plateau and greedy drift to joint knob-and-code search, illegal and regressive chat proposals to typed actions, and restart waste and weak composite patches to staged screening and sub-edit salvage.",
+        "gap_or_error": "The causal contrasts survived. The missing units on the plateau plot limit quantitative interpretation.",
+        "fix_target": "teaser"
+      },
+      "contributions": {
+        "status": "PARTIAL",
+        "reader_got": "The reader identified constrained dual-model search, staged verification, hardware-memory feedback, HERO recombination, and matched-budget holdout and transfer evaluations.",
+        "gap_or_error": "The shared warm-start reads as a headline contribution, diluting the role of training-free SLM steering. The figures convey the verification design more clearly than its sample-efficiency evidence. Undefined transfer labels also obscure what was reused across settings.",
+        "fix_target": "both"
+      },
+      "method_overview": {
+        "status": "PARTIAL",
+        "reader_got": "The reader reconstructed the warm-start, recurring typed proposals, executor, static gate, critique, smoke test, full replay, archive, and memory/HERO feedback.",
+        "gap_or_error": "The reader had to guess what the warm-start passes and where it lands, what the S2 schema constrains, how critique relates to the billed SLM, and where failed replay goes. The HERO example shows the recombined patch while leaving its supporting hardware-memory evidence implicit.",
+        "fix_target": "overview"
+      }
+    },
+    "slide_ification_risk": "high",
+    "polish_directives": [
+      {
+        "target_figure": "teaser",
+        "priority": "P0",
+        "comprehension_gap": "Nested cards and small captions bury the diagnosis-to-remedy mapping at paper scale.",
+        "visual_edit": "Replace the prose blocks and nested cards with three aligned failure-to-remedy rows. Pair a six-point S1 sweep with a joint knob-and-patch candidate, a rejected chat proposal with a typed action, and a restart timeline with early rejection and sub-edit salvage.",
+        "visual_encoding_strategy": "Reuse the same object glyph on both sides of each row. Use neutral gray for controls, one accent for EvoDeploy, and red only for an explicit failure.",
+        "avoid_text_bloat": "Keep one short role label per visual and show the plateau metric, units, and 0.8% spread directly on the mini-plot."
+      },
+      {
+        "target_figure": "teaser",
+        "priority": "P1",
+        "comprehension_gap": "Crossing pairing lines, unexplained seed colors, and unlabeled deltas blur the measured advantage and the spread across seeds.",
+        "visual_edit": "Replot methods as rows on one baseline-normalized hypervolume axis. Use consistent seed marker shapes and a distinct median marker. Attach any retained percentage to its explicit comparator and retain the strongest OpenEvolve-Matched seed.",
+        "visual_encoding_strategy": "Encode method by row, seed by shape, and median by marker size. Use the same objective or metric glyphs wherever a result is referenced.",
+        "avoid_text_bloat": "Use one metric label and one compact legend. Put the fixed scaling, reference point, and conditions for any secondary metrics in the caption."
+      },
+      {
+        "target_figure": "overview",
+        "priority": "P0",
+        "comprehension_gap": "The obscured warm-start handoff, crowded connectors, and boxed text hide the two-stage structure and editable boundary.",
+        "visual_edit": "Rebuild the main path as a single left-to-right spine. Connect the shared Round 0 output directly to its Stage II consumer with a visible typed-anchor glyph. Show S1 knob fields and the S2 directive converging at the executor, then highlight the editable middleware block within the frozen stack.",
+        "visual_encoding_strategy": "Use solid arrows for candidate execution, dashed arrows for rejects and feedback, and a visible junction wherever paths connect. Highlight EvoDeploy modules and render the shared warm-start in neutral gray.",
+        "avoid_text_bloat": "Use two- to four-word role labels. Reduce the schema and edit boundary to a typed-field glyph, an outlined EVOLVE-BLOCK, and lock icons."
+      },
+      {
+        "target_figure": "overview",
+        "priority": "P0",
+        "comprehension_gap": "Strict admission names several checks without showing the comparator, replay scopes, or the separation between scoring and full-drain verification.",
+        "visual_edit": "Show frozen-reference and candidate replay rails under greedy T=0, with marks for per-request and concurrent replay. At convergence, show exact token and KV checksum equality, full completion, zero drops or errors, and zero truncation. Mark the steady-state scoring window within the longer full-drain timeline and route only passing candidates into the archive.",
+        "visual_encoding_strategy": "Use paired token strips, matching checksum tags, and a shaded interval on a timeline from arrival through drain. Draw a separate rejection branch from replay and the strict gate.",
+        "avoid_text_bloat": "Keep the equality and zero-count checks in the figure. Put invariant-envelope details and matched determinism flags in the caption."
+      },
+      {
+        "target_figure": "overview",
+        "priority": "P1",
+        "comprehension_gap": "The reader cannot trace how memory informs HERO, which compute lane runs critique, or how the resource caps and best-seen protection apply.",
+        "visual_edit": "Feed verified win/loss evidence into hardware memory and link it to the marked parent sub-edits in the HERO inset. Show the recombined candidate rejoining normal verification. Place a lock on the protected best-seen entry and show the critique lane alongside billed GPU0 steering and single-slot GPU1 verification, using the implemented compute assignment.",
+        "visual_encoding_strategy": "Reuse sub-edit colors from parent patches through recombination. Use a shared time-and-cost bracket, a one-slot GPU1 glyph, and dashed feedback from the implemented reject and telemetry sources.",
+        "avoid_text_bloat": "Put detailed billing rules, shadow-audit procedure, and sub-edit attribution criteria in the caption or method text."
+      }
+    ],
+    "teaser_revision_instruction": "Replace nested cards and prose with three aligned failure-to-remedy rows for the S1 plateau, free-chat errors, and restart or patch failures. Label the plateau units and 0.8% spread. Use an aligned per-seed hypervolume dot plot with clear medians, a shared metric axis, and explicit comparators for retained deltas. Move ambiguous secondary metrics and transfer details to the caption or results.",
+    "overview_revision_instruction": "Redraw the overview around one execution spine with a visible typed-anchor handoff from shared Round 0 to Stage II. Highlight the S1 fields, S2 directive, and editable middleware block inside the frozen stack. Separate pass, reject, and memory paths. Show paired greedy-reference and candidate replays, exact checks, the scoring window inside full drain, and pass-only archive admission. Tie HERO to recorded win/loss evidence and show the shared caps over the implemented compute lanes.",
+    "summary": "The reader recovered why EvoDeploy is needed and reconstructed its main loop. Paper readiness hinges on making strict lossless admission, the two-stage handoff, and the evidence for gains legible at print scale."
+  },
+  "overall_verdict": "NEEDS_POLISH",
+  "ready_for_paper": false
+}

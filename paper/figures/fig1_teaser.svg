@@ -1,0 +1,276 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 740" width="1600" height="740" font-family="DejaVu Sans, Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="f1-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0F172A"/>
+    </marker>
+    <marker id="f1-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1D4ED8"/>
+    </marker>
+    <marker id="f1-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0F766E"/>
+    </marker>
+    <marker id="f1-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#DC2626"/>
+    </marker>
+    <marker id="f1-slm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#7C3AED"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="740" fill="#FFFFFF"/>
+
+  <!-- ==================== ROW 1: COMPACT TASK & 2xA100 HARDWARE STRIP ==================== -->
+  <rect x="20" y="16" width="1560" height="122" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="38" y="39" font-size="13.5" font-weight="700" fill="#0F172A">(a) Lossless Deployment Problem on Fixed 2×A100-80GB</text>
+
+  <!-- Frozen Model + 2-GPU Rail -->
+  <rect x="38" y="50" width="270" height="76" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="173" y="70" text-anchor="middle" font-size="12" font-weight="700" fill="#0F172A">Frozen Model · Upstream Engine</text>
+  <rect x="50" y="80" width="118" height="34" rx="5" fill="#FAF5FF" stroke="#7C3AED"/>
+  <text x="109" y="101" text-anchor="middle" font-size="10.2" font-weight="700" fill="#7C3AED">GPU0: Billed SLM</text>
+  <rect x="176" y="80" width="120" height="34" rx="5" fill="#F0FDFA" stroke="#0F766E"/>
+  <text x="236" y="101" text-anchor="middle" font-size="10.2" font-weight="700" fill="#0F766E">GPU1: Excl. (c=1)</text>
+
+  <path d="M 312 88 L 344 88" stroke="#0F172A" stroke-width="2.2" marker-end="url(#f1-ink)"/>
+
+  <!-- Arrival-to-Drain Timeline (distinct scoring vs admission) -->
+  <rect x="350" y="50" width="590" height="76" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <line x1="372" y1="84" x2="916" y2="84" stroke="#64748B" stroke-width="2"/>
+  <circle cx="372" cy="84" r="4.5" fill="#0F172A"/>
+  <circle cx="916" cy="84" r="4.5" fill="#0F766E"/>
+  <text x="372" y="72" font-size="10" font-weight="700" fill="#0F172A">t_arrive</text>
+  <text x="916" y="72" text-anchor="end" font-size="10" font-weight="700" fill="#0F766E">Full Drain</text>
+  <!-- Shaded steady-state bracket -->
+  <rect x="466" y="60" width="286" height="24" fill="#1D4ED8" opacity="0.16" stroke="#1D4ED8" stroke-dasharray="4 3"/>
+  <text x="609" y="76" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1D4ED8">[t_warm, t_arr_end] · SLA Goodput (TTFT/TPOT)</text>
+  <!-- Bottom drain arrow -->
+  <line x1="378" y1="104" x2="910" y2="104" stroke="#0F766E" stroke-width="1.8" marker-end="url(#f1-teal)"/>
+  <text x="644" y="118" text-anchor="middle" font-size="10.2" font-weight="700" fill="#0F766E">Full-Drain Strict Gate G_strict(x; W, E)=1 (T=0 Envelope E · KV Checksum · 0% Drop)</text>
+
+  <path d="M 944 88 L 976 88" stroke="#1D4ED8" stroke-width="2.2" marker-end="url(#f1-blue)"/>
+
+  <!-- 3 Pareto Targets + Dual Caps -->
+  <rect x="982" y="50" width="580" height="76" rx="8" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5"/>
+  <rect x="996" y="60" width="168" height="30" rx="6" fill="#FFFFFF" stroke="#1D4ED8"/>
+  <text x="1080" y="79" text-anchor="middle" font-size="10.8" font-weight="700" fill="#1D4ED8">↑ SLA Goodput (tok/s)</text>
+  <rect x="1174" y="60" width="176" height="30" rx="6" fill="#FFFFFF" stroke="#0F766E"/>
+  <text x="1262" y="79" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0F766E">↓ E2E p99 (t_arrive)</text>
+  <rect x="1360" y="60" width="188" height="30" rx="6" fill="#FFFFFF" stroke="#7C3AED"/>
+  <text x="1454" y="79" text-anchor="middle" font-size="10.8" font-weight="700" fill="#7C3AED">↓ Peak VRAM (NVML)</text>
+  <text x="1272" y="114" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E3A8A">Joint x ∈ S1 × S2 · Shared Parity Caps (T_max, B_max)</text>
+
+  <!-- ==================== ROW 2: THREE VISUAL FAILURE → REMEDY PAIRS ==================== -->
+  <rect x="20" y="152" width="1560" height="214" rx="12" fill="#FFFBFB" stroke="#FECACA" stroke-width="1.5"/>
+  <text x="38" y="176" font-size="13.5" font-weight="700" fill="#991B1B">(b) Diagnosed Failure Regimes → EvoDeploy Remedies</text>
+
+  <!-- Pair 1: S1 Plateau -->
+  <g transform="translate(38, 190)">
+    <text x="0" y="14" font-size="12" font-weight="700" fill="#0F172A">1. S1 Plateau → Joint S1×S2</text>
+    <rect x="0" y="24" width="222" height="132" rx="8" fill="#FEF2F2" stroke="#FCA5A5"/>
+    <line x1="34" y1="126" x2="206" y2="126" stroke="#94A3B8" stroke-width="1.2"/>
+    <line x1="34" y1="42" x2="34" y2="126" stroke="#94A3B8" stroke-width="1.2"/>
+    <text x="16" y="84" text-anchor="middle" font-size="9.5" fill="#475569" transform="rotate(-90 16 84)">E2E p99</text>
+    <rect x="42" y="60" width="156" height="16" fill="#FCA5A5" opacity="0.5"/>
+    <polyline points="50,69 78,67 106,68 134,69 162,66 190,68" fill="none" stroke="#DC2626" stroke-width="2.4"/>
+    <circle cx="50" cy="69" r="3" fill="#DC2626"/>
+    <circle cx="78" cy="67" r="3" fill="#DC2626"/>
+    <circle cx="106" cy="68" r="3" fill="#DC2626"/>
+    <circle cx="134" cy="69" r="3" fill="#DC2626"/>
+    <circle cx="162" cy="66" r="3" fill="#DC2626"/>
+    <circle cx="190" cy="68" r="3" fill="#DC2626"/>
+    <text x="120" y="54" text-anchor="middle" font-size="10.2" font-weight="700" fill="#DC2626">0.8% Spread (6 S1)</text>
+    <text x="120" y="114" text-anchor="middle" font-size="9.5" fill="#991B1B">batch&gt;8192 breaks T=0</text>
+    <text x="120" y="146" text-anchor="middle" font-size="9.8" fill="#475569">S1 Config Sweep</text>
+
+    <path d="M 226 90 L 254 90" stroke="#1D4ED8" stroke-width="2.4" marker-end="url(#f1-blue)"/>
+
+    <rect x="260" y="24" width="218" height="132" rx="8" fill="#EFF6FF" stroke="#93C5FD"/>
+    <rect x="278" y="42" width="182" height="32" rx="6" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.4"/>
+    <text x="369" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#0F766E">S1: Safe Knobs</text>
+    <rect x="278" y="84" width="182" height="32" rx="6" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.4"/>
+    <text x="369" y="104" text-anchor="middle" font-size="11" font-weight="700" fill="#1D4ED8">S2: # EVOLVE-BLOCK</text>
+    <text x="369" y="140" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E3A8A">KV Hit: 0.7% → 73.2%</text>
+  </g>
+
+  <!-- Pair 2: Free-Chat Illegal Action -->
+  <g transform="translate(556, 190)">
+    <text x="0" y="14" font-size="12" font-weight="700" fill="#0F172A">2. Chat Hallucination → Typed DSL</text>
+    <rect x="0" y="24" width="222" height="132" rx="8" fill="#FEF2F2" stroke="#FCA5A5"/>
+    <rect x="16" y="42" width="190" height="28" rx="6" fill="#FFFFFF" stroke="#FCA5A5"/>
+    <text x="111" y="60" text-anchor="middle" font-size="10.5" fill="#991B1B" text-decoration="line-through">bad_knob: 99999  ✗</text>
+    <rect x="16" y="80" width="190" height="28" rx="6" fill="#FFFFFF" stroke="#FCA5A5"/>
+    <text x="111" y="98" text-anchor="middle" font-size="10.5" fill="#991B1B" text-decoration="line-through">seqs = 8 (Regress) ✗</text>
+    <text x="111" y="138" text-anchor="middle" font-size="10.2" font-weight="700" fill="#DC2626">Free Chat 4B (+0.013)</text>
+
+    <path d="M 226 90 L 254 90" stroke="#7C3AED" stroke-width="2.4" marker-end="url(#f1-slm)"/>
+
+    <rect x="260" y="24" width="218" height="132" rx="8" fill="#FAF5FF" stroke="#C4B5FD"/>
+    <rect x="276" y="42" width="186" height="32" rx="6" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.4"/>
+    <text x="369" y="62" text-anchor="middle" font-size="10.8" font-weight="700" fill="#7C3AED">guided_json Allowlist ✓</text>
+    <rect x="276" y="84" width="186" height="32" rx="6" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.4"/>
+    <text x="369" y="104" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0F766E">Round-0 Roofline Floor ✓</text>
+    <text x="369" y="140" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7C3AED">Recovers +0.358</text>
+  </g>
+
+  <!-- Pair 3: Restart Waste & Broken Multi-Edit -->
+  <g transform="translate(1074, 190)">
+    <text x="0" y="14" font-size="12" font-weight="700" fill="#0F172A">3. Restart Waste → Funnel + HERO</text>
+    <rect x="0" y="24" width="222" height="132" rx="8" fill="#FEF2F2" stroke="#FCA5A5"/>
+    <!-- Restart loop -->
+    <rect x="14" y="40" width="84" height="28" rx="5" fill="#FFFFFF" stroke="#FCA5A5"/>
+    <text x="56" y="58" text-anchor="middle" font-size="10" font-weight="700" fill="#DC2626">GPU Reboot</text>
+    <path d="M 100 54 L 122 54" stroke="#DC2626" stroke-width="1.8" marker-end="url(#f1-red)"/>
+    <rect x="126" y="40" width="82" height="28" rx="5" fill="#FEE2E2" stroke="#DC2626"/>
+    <text x="167" y="58" text-anchor="middle" font-size="10" font-weight="700" fill="#991B1B">OOM / Fail</text>
+    <!-- Broken multi-edit glyph -->
+    <rect x="14" y="82" width="60" height="26" rx="5" fill="#DBEAFE" stroke="#1D4ED8"/>
+    <text x="44" y="99" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1D4ED8">Edit A ✓</text>
+    <rect x="78" y="82" width="60" height="26" rx="5" fill="#FEE2E2" stroke="#DC2626"/>
+    <text x="108" y="99" text-anchor="middle" font-size="9.5" font-weight="700" fill="#DC2626">Edit B ✗</text>
+    <text x="174" y="99" text-anchor="middle" font-size="10" font-weight="700" fill="#DC2626">→ Drop</text>
+    <text x="111" y="138" text-anchor="middle" font-size="10.2" font-weight="700" fill="#DC2626">Weakest-Link Collapse</text>
+
+    <path d="M 226 90 L 254 90" stroke="#0F766E" stroke-width="2.4" marker-end="url(#f1-teal)"/>
+
+    <rect x="260" y="24" width="228" height="132" rx="8" fill="#F0FDFA" stroke="#99F6E4"/>
+    <rect x="274" y="40" width="200" height="28" rx="6" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.4"/>
+    <text x="374" y="58" text-anchor="middle" font-size="10.2" font-weight="700" fill="#0F766E">StaticGate → Critique → Smoke</text>
+    <!-- HERO merge -->
+    <rect x="274" y="82" width="58" height="26" rx="5" fill="#DBEAFE" stroke="#1D4ED8"/>
+    <text x="303" y="99" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1D4ED8">Edit A ✓</text>
+    <text x="341" y="99" text-anchor="middle" font-size="11" font-weight="700" fill="#0F172A">+</text>
+    <rect x="350" y="82" width="58" height="26" rx="5" fill="#CCFBF1" stroke="#0F766E"/>
+    <text x="379" y="99" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0F766E">Edit C ✓</text>
+    <path d="M 410 95 L 424 95" stroke="#0F172A" stroke-width="1.5" marker-end="url(#f1-ink)"/>
+    <rect x="427" y="82" width="47" height="26" rx="5" fill="#1D4ED8"/>
+    <text x="450" y="99" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">HERO</text>
+    <text x="374" y="138" text-anchor="middle" font-size="10.2" font-weight="700" fill="#115E59">Protects Best · Early Prune</text>
+  </g>
+
+  <!-- ==================== ROW 3: DOMINANT PAIRED HOLDOUT + COMPACT COVERAGE MATRIX ==================== -->
+  <rect x="20" y="382" width="1560" height="342" rx="12" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.5"/>
+  <text x="38" y="406" font-size="13.5" font-weight="700" fill="#1E3A8A">(c) Matched-Budget Holdout Pareto Frontier &amp; Evaluated Multi-Axis Coverage</text>
+
+  <!-- DOMINANT LEFT PANEL: Paired 3-Seed Holdout with thin pair-link lines & offset median markers -->
+  <rect x="38" y="420" width="974" height="288" rx="10" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.5"/>
+  <text x="58" y="446" font-size="13.5" font-weight="700" fill="#0F172A">Paired 3-Seed Holdout (vLLM 0.30 · Matched Budget Caps)</text>
+
+  <!-- Seed Marker Legend (top-right inside dominant plot) -->
+  <g transform="translate(650, 434)">
+    <circle cx="0" cy="6" r="5" fill="#0F172A"/>
+    <text x="10" y="10" font-size="10.2" fill="#475569">Seed 6026</text>
+    <rect x="86" y="1" width="10" height="10" fill="#0F172A"/>
+    <text x="102" y="10" font-size="10.2" fill="#475569">Seed 7026</text>
+    <polygon points="182,1 188,11 176,11" fill="#0F172A"/>
+    <text x="194" y="10" font-size="10.2" fill="#475569">Seed 8026</text>
+    <line x1="274" y1="0" x2="274" y2="12" stroke="#1D4ED8" stroke-width="3"/>
+    <text x="282" y="10" font-size="10.2" font-weight="700" fill="#1D4ED8">Median</text>
+  </g>
+
+  <g transform="translate(58, 466)">
+    <!-- X scale: HV 0.10 (x=230) to 0.28 (x=900) -> 3722.2 px/HV -->
+    <!-- Gridlines -->
+    <line x1="230" y1="186" x2="900" y2="186" stroke="#64748B" stroke-width="1.4"/>
+    <line x1="230" y1="16" x2="230" y2="186" stroke="#E2E8F0" stroke-dasharray="3 3"/>
+    <line x1="416" y1="16" x2="416" y2="186" stroke="#E2E8F0" stroke-dasharray="3 3"/>
+    <line x1="602" y1="16" x2="602" y2="186" stroke="#E2E8F0" stroke-dasharray="3 3"/>
+    <line x1="788" y1="16" x2="788" y2="186" stroke="#E2E8F0" stroke-dasharray="3 3"/>
+    <text x="230" y="204" text-anchor="middle" font-size="10.5" fill="#475569">0.10</text>
+    <text x="416" y="204" text-anchor="middle" font-size="10.5" fill="#475569">0.15</text>
+    <text x="602" y="204" text-anchor="middle" font-size="10.5" fill="#475569">0.20</text>
+    <text x="788" y="204" text-anchor="middle" font-size="10.5" fill="#475569">0.25</text>
+    <text x="900" y="204" text-anchor="middle" font-size="10.5" fill="#475569">0.28</text>
+    <text x="565" y="224" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0F172A">Normalized 3D Pareto Hypervolume (Holdout)</text>
+
+    <!-- Exact X coordinates:
+      Seed 6026 (●): Hybrid 0.2209 (x=680), Roofline 0.2163 (x=663), OpenEvolve 0.1416 (x=385)
+      Seed 7026 (■): Hybrid 0.2001 (x=603), Roofline 0.1999 (x=602), OpenEvolve 0.2700 (x=863)
+      Seed 8026 (▲): Hybrid 0.2100 (x=639), Roofline 0.2045 (x=619), OpenEvolve 0.1216 (x=310)
+      Row Ys: Hybrid y=44, Roofline y=104, OpenEvolve y=162
+    -->
+
+    <!-- Thin Pair-Link Lines connecting matched seeds across the 3 arms -->
+    <polyline points="680,44 663,104 385,162" fill="none" stroke="#94A3B8" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <polyline points="603,44 602,104 863,162" fill="none" stroke="#94A3B8" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <polyline points="639,44 619,104 310,162" fill="none" stroke="#94A3B8" stroke-width="1.3" stroke-dasharray="4 3"/>
+
+    <!-- Row 1: EvoDeploy-Hybrid -->
+    <text x="0" y="42" font-size="12.5" font-weight="700" fill="#1D4ED8">EvoDeploy-Hybrid (Ours)</text>
+    <text x="0" y="58" font-size="10.2" fill="#475569">$0.384 med · 3/3 wins vs floor</text>
+    <line x1="603" y1="44" x2="680" y2="44" stroke="#1D4ED8" stroke-width="6" opacity="0.3"/>
+    <!-- Offset median bar above row -->
+    <line x1="639" y1="22" x2="639" y2="34" stroke="#1D4ED8" stroke-width="3.2"/>
+    <text x="639" y="16" text-anchor="middle" font-size="10.8" font-weight="700" fill="#1D4ED8">Med 0.210 (+48.3%)</text>
+    <circle cx="680" cy="44" r="6.5" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.4"/>
+    <rect x="597" y="38" width="12" height="12" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.4"/>
+    <polygon points="639,37 646,50 632,50" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.4"/>
+
+    <!-- Row 2: Roofline+UCB1 Baseline -->
+    <text x="0" y="102" font-size="12.5" font-weight="700" fill="#0F766E">Roofline+UCB1 (Baseline)</text>
+    <text x="0" y="118" font-size="10.2" fill="#475569">$0.314 med · 0 SLM floor</text>
+    <line x1="602" y1="104" x2="663" y2="104" stroke="#0F766E" stroke-width="6" opacity="0.3"/>
+    <line x1="619" y1="82" x2="619" y2="94" stroke="#0F766E" stroke-width="3.2"/>
+    <text x="619" y="76" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0F766E">Med 0.205</text>
+    <circle cx="663" cy="104" r="6.5" fill="#0F766E" stroke="#FFFFFF" stroke-width="1.4"/>
+    <rect x="596" y="98" width="12" height="12" fill="#0F766E" stroke="#FFFFFF" stroke-width="1.4"/>
+    <polygon points="619,97 626,110 612,110" fill="#0F766E" stroke="#FFFFFF" stroke-width="1.4"/>
+
+    <!-- Row 3: OpenEvolve-Matched -->
+    <text x="0" y="160" font-size="12.5" font-weight="700" fill="#D97706">OpenEvolve-Matched</text>
+    <text x="0" y="176" font-size="10.2" fill="#475569">$0.428 med · 2/3 collapse</text>
+    <line x1="310" y1="162" x2="863" y2="162" stroke="#D97706" stroke-width="4" opacity="0.28"/>
+    <line x1="385" y1="140" x2="385" y2="152" stroke="#DC2626" stroke-width="3.2"/>
+    <text x="385" y="134" text-anchor="middle" font-size="10.5" font-weight="700" fill="#DC2626">Med 0.142 (Collapse)</text>
+    <circle cx="385" cy="162" r="6.5" fill="#DC2626" stroke="#FFFFFF" stroke-width="1.4"/>
+    <rect x="857" y="156" width="12" height="12" fill="#D97706" stroke="#FFFFFF" stroke-width="1.4"/>
+    <polygon points="310,155 317,168 303,168" fill="#DC2626" stroke="#FFFFFF" stroke-width="1.4"/>
+    <text x="863" y="148" text-anchor="middle" font-size="10" font-weight="700" fill="#D97706">0.270</text>
+  </g>
+
+  <!-- RIGHT COMPACT PANEL: Evaluated Multi-Axis Coverage Matrix -->
+  <rect x="1032" y="420" width="530" height="288" rx="10" fill="#FFFFFF" stroke="#BFDBFE"/>
+  <text x="1052" y="446" font-size="13" font-weight="700" fill="#0F172A">Evaluated Multi-Axis Generalization Matrix</text>
+  <text x="1052" y="464" font-size="10.2" fill="#475569">Zero-edit transfer (100% audited G_strict=1) · Matched cost</text>
+
+  <!-- Clean Compact Matrix Table -->
+  <g transform="translate(1052, 480)">
+    <rect x="0" y="0" width="490" height="28" rx="5" fill="#F1F5F9"/>
+    <text x="10" y="19" font-size="10.5" font-weight="700" fill="#0F172A">Axis / Benchmark</text>
+    <text x="242" y="19" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0F172A">Stack</text>
+    <text x="415" y="19" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1D4ED8">Verified Outcome</text>
+
+    <!-- Row 1 -->
+    <text x="10" y="52" font-size="10.8" font-weight="700" fill="#0F172A">Cross-Executor</text>
+    <text x="242" y="52" text-anchor="middle" font-size="10.2" fill="#475569">AGY · vLLM · 8B</text>
+    <rect x="342" y="37" width="144" height="22" rx="11" fill="#DBEAFE"/>
+    <text x="414" y="52" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1D4ED8">HV 0.369 · 24.6× $/$</text>
+    <line x1="0" y1="66" x2="490" y2="66" stroke="#E2E8F0"/>
+
+    <!-- Row 2 -->
+    <text x="10" y="90" font-size="10.8" font-weight="700" fill="#0F172A">Cross-Engine</text>
+    <text x="242" y="90" text-anchor="middle" font-size="10.2" fill="#475569">SGLang 0.5.9 · 8B</text>
+    <rect x="342" y="75" width="144" height="22" rx="11" fill="#CCFBF1"/>
+    <text x="414" y="90" text-anchor="middle" font-size="10.2" font-weight="700" fill="#0F766E">C=1.000 · 22.2× $/$</text>
+    <line x1="0" y1="104" x2="490" y2="104" stroke="#E2E8F0"/>
+
+    <!-- Row 3 -->
+    <text x="10" y="128" font-size="10.8" font-weight="700" fill="#0F172A">Cross-Family</text>
+    <text x="242" y="128" text-anchor="middle" font-size="10.2" fill="#475569">Llama-3.1-8B · vLLM</text>
+    <rect x="342" y="113" width="144" height="22" rx="11" fill="#EFF6FF"/>
+    <text x="414" y="128" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1D4ED8">85.4% SLO · 11.1× $/$</text>
+    <line x1="0" y1="142" x2="490" y2="142" stroke="#E2E8F0"/>
+
+    <!-- Row 4 -->
+    <text x="10" y="166" font-size="10.8" font-weight="700" fill="#0F172A">Cross-Arch (MoE)</text>
+    <text x="242" y="166" text-anchor="middle" font-size="10.2" fill="#475569">Qwen3.6-35B-A3B</text>
+    <rect x="342" y="151" width="144" height="22" rx="11" fill="#F0FDFA"/>
+    <text x="414" y="166" text-anchor="middle" font-size="10.2" font-weight="700" fill="#0F766E">81.2% SLO · 10.5× $/$</text>
+    <line x1="0" y1="180" x2="490" y2="180" stroke="#E2E8F0"/>
+
+    <!-- Row 5 -->
+    <text x="10" y="204" font-size="10.8" font-weight="700" fill="#0F172A">CUDA &amp; S1 Suites</text>
+    <text x="242" y="204" text-anchor="middle" font-size="10.2" fill="#475569">LMCache · InfBench</text>
+    <rect x="342" y="189" width="144" height="22" rx="11" fill="#FAF5FF"/>
+    <text x="414" y="204" text-anchor="middle" font-size="10.2" font-weight="700" fill="#7C3AED">+42.7% · BF16 Wins</text>
+  </g>
+</svg>

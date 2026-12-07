@@ -1,0 +1,76 @@
+{
+  "overall_verdict": "NEEDS_POLISH",
+  "ready_for_paper": false,
+  "dimensions": {
+    "problem_formulation": {
+      "status": "PARTIAL",
+      "reader_got": "The reader recovered the frozen model, joint S1 knob and S2 patch search, dual resource caps, single-slot verification, three Pareto objectives, and full-drain admission.",
+      "gap_or_error": "The reader could not identify the frozen greedy reference, the per-request and concurrent comparison scopes, or the exact checks inside the deterministic envelope. The reader also missed the middleware-only boundary and the fixed hypervolume normalization and reference point.",
+      "fix_target": "both"
+    },
+    "motivation": {
+      "status": "PASS",
+      "reader_got": "The reader linked the S1 plateau and greedy drift to joint knob-and-code search, illegal and regressive chat proposals to typed actions, and restart waste and weak composite patches to staged screening and sub-edit salvage.",
+      "gap_or_error": "The causal contrasts survived. The missing units on the plateau plot limit quantitative interpretation.",
+      "fix_target": "teaser"
+    },
+    "contributions": {
+      "status": "PARTIAL",
+      "reader_got": "The reader identified constrained dual-model search, staged verification, hardware-memory feedback, HERO recombination, and matched-budget holdout and transfer evaluations.",
+      "gap_or_error": "The shared warm-start reads as a headline contribution, diluting the role of training-free SLM steering. The figures convey the verification design more clearly than its sample-efficiency evidence. Undefined transfer labels also obscure what was reused across settings.",
+      "fix_target": "both"
+    },
+    "method_overview": {
+      "status": "PARTIAL",
+      "reader_got": "The reader reconstructed the warm-start, recurring typed proposals, executor, static gate, critique, smoke test, full replay, archive, and memory/HERO feedback.",
+      "gap_or_error": "The reader had to guess what the warm-start passes and where it lands, what the S2 schema constrains, how critique relates to the billed SLM, and where failed replay goes. The HERO example shows the recombined patch while leaving its supporting hardware-memory evidence implicit.",
+      "fix_target": "overview"
+    }
+  },
+  "slide_ification_risk": "high",
+  "polish_directives": [
+    {
+      "target_figure": "teaser",
+      "priority": "P0",
+      "comprehension_gap": "Nested cards and small captions bury the diagnosis-to-remedy mapping at paper scale.",
+      "visual_edit": "Replace the prose blocks and nested cards with three aligned failure-to-remedy rows. Pair a six-point S1 sweep with a joint knob-and-patch candidate, a rejected chat proposal with a typed action, and a restart timeline with early rejection and sub-edit salvage.",
+      "visual_encoding_strategy": "Reuse the same object glyph on both sides of each row. Use neutral gray for controls, one accent for EvoDeploy, and red only for an explicit failure.",
+      "avoid_text_bloat": "Keep one short role label per visual and show the plateau metric, units, and 0.8% spread directly on the mini-plot."
+    },
+    {
+      "target_figure": "teaser",
+      "priority": "P1",
+      "comprehension_gap": "Crossing pairing lines, unexplained seed colors, and unlabeled deltas blur the measured advantage and the spread across seeds.",
+      "visual_edit": "Replot methods as rows on one baseline-normalized hypervolume axis. Use consistent seed marker shapes and a distinct median marker. Attach any retained percentage to its explicit comparator and retain the strongest OpenEvolve-Matched seed.",
+      "visual_encoding_strategy": "Encode method by row, seed by shape, and median by marker size. Use the same objective or metric glyphs wherever a result is referenced.",
+      "avoid_text_bloat": "Use one metric label and one compact legend. Put the fixed scaling, reference point, and conditions for any secondary metrics in the caption."
+    },
+    {
+      "target_figure": "overview",
+      "priority": "P0",
+      "comprehension_gap": "The obscured warm-start handoff, crowded connectors, and boxed text hide the two-stage structure and editable boundary.",
+      "visual_edit": "Rebuild the main path as a single left-to-right spine. Connect the shared Round 0 output directly to its Stage II consumer with a visible typed-anchor glyph. Show S1 knob fields and the S2 directive converging at the executor, then highlight the editable middleware block within the frozen stack.",
+      "visual_encoding_strategy": "Use solid arrows for candidate execution, dashed arrows for rejects and feedback, and a visible junction wherever paths connect. Highlight EvoDeploy modules and render the shared warm-start in neutral gray.",
+      "avoid_text_bloat": "Use two- to four-word role labels. Reduce the schema and edit boundary to a typed-field glyph, an outlined EVOLVE-BLOCK, and lock icons."
+    },
+    {
+      "target_figure": "overview",
+      "priority": "P0",
+      "comprehension_gap": "Strict admission names several checks without showing the comparator, replay scopes, or the separation between scoring and full-drain verification.",
+      "visual_edit": "Show frozen-reference and candidate replay rails under greedy T=0, with marks for per-request and concurrent replay. At convergence, show exact token and KV checksum equality, full completion, zero drops or errors, and zero truncation. Mark the steady-state scoring window within the longer full-drain timeline and route only passing candidates into the archive.",
+      "visual_encoding_strategy": "Use paired token strips, matching checksum tags, and a shaded interval on a timeline from arrival through drain. Draw a separate rejection branch from replay and the strict gate.",
+      "avoid_text_bloat": "Keep the equality and zero-count checks in the figure. Put invariant-envelope details and matched determinism flags in the caption."
+    },
+    {
+      "target_figure": "overview",
+      "priority": "P1",
+      "comprehension_gap": "The reader cannot trace how memory informs HERO, which compute lane runs critique, or how the resource caps and best-seen protection apply.",
+      "visual_edit": "Feed verified win/loss evidence into hardware memory and link it to the marked parent sub-edits in the HERO inset. Show the recombined candidate rejoining normal verification. Place a lock on the protected best-seen entry and show the critique lane alongside billed GPU0 steering and single-slot GPU1 verification, using the implemented compute assignment.",
+      "visual_encoding_strategy": "Reuse sub-edit colors from parent patches through recombination. Use a shared time-and-cost bracket, a one-slot GPU1 glyph, and dashed feedback from the implemented reject and telemetry sources.",
+      "avoid_text_bloat": "Put detailed billing rules, shadow-audit procedure, and sub-edit attribution criteria in the caption or method text."
+    }
+  ],
+  "teaser_revision_instruction": "Replace nested cards and prose with three aligned failure-to-remedy rows for the S1 plateau, free-chat errors, and restart or patch failures. Label the plateau units and 0.8% spread. Use an aligned per-seed hypervolume dot plot with clear medians, a shared metric axis, and explicit comparators for retained deltas. Move ambiguous secondary metrics and transfer details to the caption or results.",
+  "overview_revision_instruction": "Redraw the overview around one execution spine with a visible typed-anchor handoff from shared Round 0 to Stage II. Highlight the S1 fields, S2 directive, and editable middleware block inside the frozen stack. Separate pass, reject, and memory paths. Show paired greedy-reference and candidate replays, exact checks, the scoring window inside full drain, and pass-only archive admission. Tie HERO to recorded win/loss evidence and show the shared caps over the implemented compute lanes.",
+  "summary": "The reader recovered why EvoDeploy is needed and reconstructed its main loop. Paper readiness hinges on making strict lossless admission, the two-stage handoff, and the evidence for gains legible at print scale."
+}

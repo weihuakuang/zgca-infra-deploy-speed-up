@@ -1,0 +1,76 @@
+{
+  "overall_verdict": "NEEDS_POLISH",
+  "ready_for_paper": false,
+  "dimensions": {
+    "problem_formulation": {
+      "status": "PARTIAL",
+      "reader_got": "The reader recovered the frozen model, offered-load replay, joint S1+S2 search, three Pareto objectives, and strict lossless admission under common resource caps.",
+      "gap_or_error": "The reader missed the fixed 2×A100-80GB setup, the hardware roles behind resource parity, and the scope of strict replay within the declared deterministic envelope. The relationship between steady-state goodput scoring and full-drain admission also needs a clearer visual distinction.",
+      "fix_target": "both"
+    },
+    "motivation": {
+      "status": "PASS",
+      "reader_got": "The reader recovered the S1 plateau and token drift, illegal or regressive free-chat steering, and GPU budget lost to failed restarts and bundled edits. They linked those failures to S2 evolution, typed steering, staged verification, and recombination.",
+      "gap_or_error": "",
+      "fix_target": "none"
+    },
+    "contributions": {
+      "status": "PARTIAL",
+      "reader_got": "The reader recovered the diagnostic findings and most of the technical design. They identified the three-seed holdout, separate measurement windows, and shared resource caps.",
+      "gap_or_error": "The empirical contribution reads as a narrow holdout comparison plus a separate zero-edit economic-goodput result. The reader did not recover the intended matched-cost Pareto and sample-efficiency comparison across workloads, executors, and engines. Identical seed markers also conceal the pairing behind the reported wins.",
+      "fix_target": "teaser"
+    },
+    "method_overview": {
+      "status": "PARTIAL",
+      "reader_got": "The reader reconstructed typed SLM steering, executor-produced S1+S2 candidates, progressive verification, strict Pareto admission, and memory and HERO feedback.",
+      "gap_or_error": "The title’s two stages remain unidentified. Executor arrows terminate ambiguously, the round-zero baseline and recurring steering have unclear visual roles, and HERO looks like a whole-axis swap, obscuring the intended reuse of winning sub-edits across islands.",
+      "fix_target": "overview"
+    }
+  },
+  "slide_ification_risk": "high",
+  "polish_directives": [
+    {
+      "target_figure": "teaser",
+      "priority": "P0",
+      "comprehension_gap": "Task definition, diagnostics, and two result charts compete for attention at paper scale.",
+      "visual_edit": "Replace prose blocks and nested boxes with one compact task strip, three small failure-to-remedy pairs, and one dominant holdout panel. Move the zero-edit comparison out of the primary visual sequence.",
+      "visual_encoding_strategy": "Use a plateau trace, an invalid action glyph, and a restart or broken-patch glyph. Align each with its proposed remedy and reserve the strongest accent for the result.",
+      "avoid_text_bloat": "Use two- to four-word role labels and retain only quantities the visual needs."
+    },
+    {
+      "target_figure": "overview",
+      "priority": "P0",
+      "comprehension_gap": "The two stages named in the title are unresolved, and candidate routing into verification is visually ambiguous.",
+      "visual_edit": "Use the author-confirmed stage boundaries to group the workflow. Merge the executor outputs into one paired candidate and connect it directly to StaticGate, followed by critique, smoke, full replay, and strict archive admission.",
+      "visual_encoding_strategy": "Use top-level brackets for the two title stages, a paired S1/S2 glyph for the candidate, and a solid path with visible arrowheads for verification. Attach Roofline+UCB1 to round zero.",
+      "avoid_text_bloat": "Label each stage and gate once. Keep implementation detail in the caption."
+    },
+    {
+      "target_figure": "overview",
+      "priority": "P1",
+      "comprehension_gap": "Crossing return paths obscure what memory receives and what HERO recombines.",
+      "visual_edit": "Route rejections and verified telemetry into separate memory inputs. Draw one short memory-to-steering return and show HERO assembling a new candidate from highlighted sub-edits in two parent patches.",
+      "visual_encoding_strategy": "Separate feedback from the candidate path by line style and position. Carry each selected sub-edit’s color or pattern into the offspring.",
+      "avoid_text_bloat": "Use compact port labels and patch glyphs. Put credit assignment and best-seen selection rules in the caption."
+    },
+    {
+      "target_figure": "teaser",
+      "priority": "P1",
+      "comprehension_gap": "The holdout plot hides seed pairing and gives little context for the normalized hypervolume comparison.",
+      "visual_edit": "Connect matched seed observations on a common axis and offset median marks from the data. Add a compact matched time-and-cost marker. If broader results support the claim, summarize their coverage with a small matrix.",
+      "visual_encoding_strategy": "Use thin pair links and redundant seed markers. If a coverage matrix is used, encode only evaluated workload, executor, and engine combinations.",
+      "avoid_text_bloat": "Put the normalization, reference point, and cap values in the caption. Give any retained zero-edit panel its own metric label and caption definition."
+    },
+    {
+      "target_figure": "overview",
+      "priority": "P1",
+      "comprehension_gap": "Scoring, admission, and resource accounting blur together in the replay description.",
+      "visual_edit": "Draw an arrival-to-drain timeline with the steady-state scoring interval shaded. Put token parity, KV checksum, and completion at the archive gate. Use a small two-GPU rail to show charged steering and exclusive evaluation under shared caps.",
+      "visual_encoding_strategy": "Mark arrival and drain as distinct endpoints, use a gate symbol for strict eligibility, and pair time and dollar icons for the caps.",
+      "avoid_text_bloat": "Use endpoint labels and short gate labels. Put the deterministic envelope, replay scope, and accounting details in the caption."
+    }
+  ],
+  "teaser_revision_instruction": "Rebuild Figure 1 as a compact task strip, three aligned failure-to-remedy visuals, and one dominant matched-budget holdout plot. Link the same seeds, keep median marks clear of observations, and move zero-edit economic goodput to a secondary location. Show broader evaluation coverage only where results support it. Put metric definitions and resource values in the caption, and proof the figure at final paper size.",
+  "overview_revision_instruction": "Group Figure 2 using the author-confirmed two stages from the title. Attach Roofline+UCB1 to round zero, then route typed steering through the executor to one paired S1+S2 candidate and directly into StaticGate, critique, smoke, full replay, and strict archive admission. Use short, separate feedback paths and draw HERO with transferable sub-edits. Use a replay timeline and a two-GPU rail to distinguish scoring, admission, and resource accounting.",
+  "summary": "The blind reader recovered why EvoDeploy is needed and most of its workflow. The figures still need to identify the title’s two stages, make the candidate path unambiguous, and make the matched-budget evidence readable at paper scale."
+}

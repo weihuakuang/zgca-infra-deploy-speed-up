@@ -1,0 +1,76 @@
+{
+  "overall_verdict": "NEEDS_POLISH",
+  "ready_for_paper": false,
+  "dimensions": {
+    "problem_formulation": {
+      "status": "MISREAD",
+      "reader_got": "Joint S1 knob tuning and S2 middleware edits for a frozen model, subject to exact greedy replay and complete request accounting, produce a verified Pareto frontier.",
+      "gap_or_error": "The reader took tail TTFT and economic goodput as search objectives. The contract uses arrival-to-completion E2E p99, steady-state SLA-compliant output tokens/s, and synchronized peak VRAM. The figures also leave the distinction between the scoring window and full drain, the strict-lossless audit scope, and matched time and dollar caps unclear.",
+      "fix_target": "both"
+    },
+    "motivation": {
+      "status": "PARTIAL",
+      "reader_got": "The reader recognized the S1 plateau, costly revision churn, and seed instability in the OpenEvolve comparison.",
+      "gap_or_error": "The plateau sketch mixes Goodput on the axis with an E2E spread annotation. The reader interpreted the chat-mode failure as an overcritical reviewer, missing illegal actions and misleading steering. The restart cost and weakest-link failures of multi-edit patches also failed to motivate early verification and sub-edit recombination.",
+      "fix_target": "teaser"
+    },
+    "contributions": {
+      "status": "PARTIAL",
+      "reader_got": "The reader recovered training-free whitelisted synthesis, a telemetry archive, staged verification, and empirical comparisons across seeds and serving stacks.",
+      "gap_or_error": "The reader credited Roofline + UCB1 warm-starting as the primary novelty and missed the dynamically bound SLM action grammar, memory-grounded critique, and HERO cross-island recombination. The result panels made warm-starting look causally responsible for seed stability even though the shown comparison does not isolate its effect.",
+      "fix_target": "both"
+    },
+    "method_overview": {
+      "status": "MISREAD",
+      "reader_got": "A coding executor proposes patches that pass through static checks, worktree smoke testing, and full replay. Replay telemetry feeds the next round.",
+      "gap_or_error": "The reader saw a typed seed followed by code-only evolution. The detached SLM track obscures ongoing typed steering and the S1 state in later rounds. Static screening was decoded as a funnel stage, displacing memory-grounded SLM critique. The feedback arrows also leave HERO recombination and protection of the best verified deployment unclear.",
+      "fix_target": "overview"
+    }
+  },
+  "slide_ification_risk": "high",
+  "polish_directives": [
+    {
+      "target_figure": "teaser",
+      "priority": "P0",
+      "comprehension_gap": "Dense cards obscure the failure modes and their connection to the method.",
+      "visual_edit": "Replace the prose-heavy cards with a compact strip of three failure-to-remedy pairs. Pair the S1 plateau with joint S1 and S2 search, an illegal chat action with the typed allowlist, and a wasted restart with early screening.",
+      "visual_encoding_strategy": "Use a short E2E interval labeled 0.8% across six S1 configurations, a crossed-out illegal action token, and a restart loop interrupted by a gate. Reuse the proposed-method color in the overview.",
+      "avoid_text_bloat": "Use two- to four-word labels and move diagnostic context to the caption. Remove the schematic Goodput axis."
+    },
+    {
+      "target_figure": "overview",
+      "priority": "P0",
+      "comprehension_gap": "The reader sees a one-off warm start followed by S2-only synthesis.",
+      "visual_edit": "Replace the detached SLM panel and nested lists with one recurring loop that carries a paired S1 and S2 candidate. Place the allowlist-bound 4B/9B SLM and the coding executor on the main path. Connect hardware memory and HERO to the next proposal.",
+      "visual_encoding_strategy": "Use the same two colored lanes for S1 and S2 in every round. Draw solid action and patch arrows, dashed memory feedback, and a small HERO glyph that combines highlighted sub-edits from different parent islands.",
+      "avoid_text_bloat": "Use short labels for module roles. Put policy examples, archive fields, and Roofline + UCB1 details in the caption."
+    },
+    {
+      "target_figure": "overview",
+      "priority": "P0",
+      "comprehension_gap": "Static preflight, SLM critique, early rejection feedback, and strict replay are visually conflated.",
+      "visual_edit": "Place StaticGate before three numbered stages: memory-grounded critique, 25 s smoke, and isolated full-drain replay. Route logged rejection reasons to hardware memory and allow only replay-verified candidates into the Pareto archive.",
+      "visual_encoding_strategy": "Separate the stages by GPU1 evaluation use. End replay with compact checks for token match, KV checksum, and complete untruncated request drain. Draw the best verified deployment as a protected archive entry.",
+      "avoid_text_bloat": "Use a shared legend for the audit checks. State the lossless denominator and replay conditions in the caption."
+    },
+    {
+      "target_figure": "overview",
+      "priority": "P0",
+      "comprehension_gap": "The objective labels lead the reader to substitute TTFT and economic efficiency for two optimization targets.",
+      "visual_edit": "Label the output frontier with SLA goodput in tokens/s, arrival-to-completion E2E p99, and synchronized peak VRAM. Add a trace ruler with a steady-state goodput bracket and a longer full-drain replay span. Keep search resources in a separate strip.",
+      "visual_encoding_strategy": "Mark queue time from arrival, use TTFT and TPOT as SLA checks within the goodput bracket, and place paired time and dollar cap icons next to the single GPU1 evaluation slot.",
+      "avoid_text_bloat": "Use axis units, arrows, and interval markers. Put frozen HV scaling, the reference point, C-metric, and export policy in the caption or methods."
+    },
+    {
+      "target_figure": "teaser",
+      "priority": "P1",
+      "comprehension_gap": "Conflicting Roofline cost and hypervolume labels and ambiguous transfer bars undermine the empirical readout.",
+      "visual_edit": "Replace the competing cost and hypervolume cards with one seed-level plot after reconciling the values against the comparison ledger. Distinguish the Roofline + UCB1 baseline from the internal controller by role. Retain transfer bars only when their lengths and denominators can be labeled unambiguously.",
+      "visual_encoding_strategy": "Plot each seed and mark the median on a shared scale, preserving the highest individual OpenEvolve point. Give any retained transfer panel one quantity per axis and identify its direct-serving denominator.",
+      "avoid_text_bloat": "Remove duplicate metric badges. Put budget checkpoints, seed-collapse criteria, and the transfer protocol in the caption."
+    }
+  ],
+  "teaser_revision_instruction": "Replace the nested cards with a compact visual sequence from the replay trace through three failure-to-remedy pairs to one reconciled seed-level comparison. Use the observed 0.8% E2E spread for the S1 plateau, then show an illegal chat action and a wasted restart as separate failures. Use color to link each failure to its EvoDeploy mechanism. Label the standalone Roofline + UCB1 baseline by role and keep transfer results only with an explicit axis and denominator.",
+  "overview_revision_instruction": "Redraw the overview as a recurring S1 and S2 loop with allowlist-bound SLM steering, a pluggable coding executor, memory feedback, and visible HERO cross-island recombination. Place StaticGate before critique, 25 s smoke, and full-drain replay. Connect early rejection reasons to memory and verified candidates to the archive with a protected best entry. Label the frontier SLA goodput, E2E p99, and peak VRAM. Use a trace ruler to distinguish steady-state scoring from full drain and a separate strip for matched time and dollar caps.",
+  "summary": "The blind reader recovered the broad lossless search loop but decoded EvoDeploy as hardware-guided warm-started code search and substituted two frontier objectives. The supplied decoding also reports slide-like overcrowding and conflicting result labels. Both figures need structural revision before submission."
+}

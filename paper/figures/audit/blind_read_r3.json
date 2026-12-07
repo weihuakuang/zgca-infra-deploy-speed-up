@@ -1,0 +1,32 @@
+{
+  "inferred_problem_formulation": "Given a frozen LLM, an upstream serving engine with designated editable code blocks, a workload trace W, and a strict replay envelope E, search jointly over allowlisted engine knobs (S1) and code-block patches (S2). The search runs on two A100-80GB GPUs under shared time and dollar caps, with GPU0 assigned to the billed steering SLM and GPU1 reserved for one verifier at a time. The output is a Pareto archive that maximizes steady-state SLA goodput, minimizes queueing-inclusive end-to-end p99 latency, and minimizes peak VRAM. Archive entry requires full-drain replay with token parity, a KV checksum check, and zero drops.",
+  "inferred_motivation": "The teaser diagnoses three failures. A six-setting S1 sweep shows only 0.8% spread in end-to-end p99, and a larger batch setting is marked as breaking T=0. Free-form chat proposes both an invalid knob and a setting that causes a regression. Restart-heavy search wastes attempts on OOMs or failures, and a bad sub-edit can cause a combined patch to be dropped. The proposed remedies pair knob changes with code changes, constrain proposals with typed actions, and screen candidates before GPU replay while retaining useful sub-edits.",
+  "inferred_contributions": [
+    "A joint search space over allowlisted serving knobs and designated code blocks, with a guided_json SLM producing typed actions for a coding executor.",
+    "A Round-0 Roofline+UCB1 warm-start that supplies a typed-action anchor and an initial hypervolume floor at zero SLM cost.",
+    "A verification funnel that runs static checks, memory-grounded critique, and a 25-second worktree smoke test before isolated full-drain replay, with strict admission to a three-objective Pareto archive.",
+    "A feedback loop that records early rejects and replay telemetry, uses HERO to recombine useful sub-edits from different patches, and protects a best archive entry.",
+    "A matched-budget, paired three-seed holdout comparison and a transfer evaluation spanning executor, engine, model family, and architecture."
+  ],
+  "inferred_method_overview": "Round 0 takes a frozen stack and trace and runs Roofline+UCB1 to establish a starting point. In each subsequent round, the guided_json SLM proposes an S1 knob action and an S2 patch directive. A coding executor turns them into a joint candidate. StaticGate checks the AST, the designated edit block, and estimated VRAM. Candidates then pass memory-grounded critique and a 25-second isolated worktree smoke test before reaching full-drain replay on GPU1 with disjoint seeds. Goodput is scored in the steady-state window, and p99 latency includes queueing from arrival. Candidates that pass the strict gate enter the Pareto archive. Early rejection logs and replay telemetry feed hardware memory, and the HERO example shows accepted sub-edits from two patches being recombined and fed back into proposal generation. The archive is shown as the source for drop-in deployment.",
+  "teaser_takeaway": "The teaser maps three search failures to EvoDeploy’s remedies and reports a median holdout hypervolume of 0.210 versus 0.205 for Roofline+UCB1 and 0.142 for OpenEvolve-Matched, whose best seed reaches 0.270.",
+  "overview_takeaway": "The overview shows a Roofline+UCB1 warm-start followed by recurring typed knob-and-code proposals, staged screening, and full-drain verification, with rejection logs and replay telemetry feeding later rounds.",
+  "confusions_and_guesses": [
+    "T=0 and the replay envelope E are named without an operational definition. The figures list token parity, a KV checksum, full drain, and zero drops, but leave the reference run, comparison scope, and any tolerances unclear.",
+    "The warm-start arrow appears to carry a typed-action anchor into Stage II. Its label is partially obscured, and the destination and handoff payload are unclear. The figure also leaves the combination of deterministic roofline analysis and UCB1 unexplained.",
+    "The typed S2 output is labeled an open patch directive. The figure does not show what the schema constrains, what the executor can change inside an EVOLVE-BLOCK, or how those patches are applied to the upstream engine without an engine fork.",
+    "The critique is labeled a 0-GPU pre-screen and shadow-audited. Its implementation, rejection criterion, audit procedure, and relationship to the billed steering SLM are unspecified.",
+    "The HERO example suggests that successful admit and rank sub-edits can be salvaged independently. The figures leave their meaning, how success is attributed to each sub-edit, how islands are formed, and how a recombination is selected unclear.",
+    "The early-reject log has branches from preflight, critique, and smoke. The route for a replay failure or strict-gate failure is unclear, as is whether failed replay telemetry can inform subsequent rounds.",
+    "The teaser does not identify what +0.013 and +0.358 measure, or the conditions behind the KV hit-rate jump. The +48.3% label appears to reference OpenEvolve-Matched, but the figure leaves that comparator implicit.",
+    "The holdout panel plots one scalar hypervolume per method and seed. The underlying three-objective frontier, its normalization and reference point, and the criterion for seed collapse are not shown. The transfer matrix also leaves C, the $/$ denominator, and what exactly transfers with zero edits undefined."
+  ],
+  "visual_issues": [
+    "Figure 2’s warm-start connector stops visually at the Stage II boundary, where its label is partly covered. This obscures the transition between the two main stages.",
+    "Figure 2’s red dashed rejection route crosses the blue pass path above Stage 3 without a junction cue. The candidate and feedback labels are rotated and crowded into narrow gutters.",
+    "Figure 1’s dashed seed-pairing lines cross between methods. The OpenEvolve-Matched row also changes from orange to red for two points without explaining that color change in the legend.",
+    "The S1 plateau mini-plot omits axis ticks and units. Its near-flat shape conveys the diagnosis, but the reader cannot recover the scale or identify the six tested settings.",
+    "Both figures use many nested cards, chips, colored borders, and secondary captions. Full-size labels are mostly readable, but the small annotations, legend, and transfer table are likely to become hard to read at paper scale."
+  ],
+  "text_density_assessment": "slide_like_overcrowded"
+}

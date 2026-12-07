@@ -1,0 +1,243 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "overall_verdict": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "NEEDS_POLISH"
+      ]
+    },
+    "ready_for_paper": {
+      "type": "boolean"
+    },
+    "dimensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "problem_formulation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "PASS",
+                "PARTIAL",
+                "MISREAD",
+                "MISSING"
+              ]
+            },
+            "reader_got": {
+              "type": "string"
+            },
+            "gap_or_error": {
+              "type": "string"
+            },
+            "fix_target": {
+              "type": "string",
+              "enum": [
+                "none",
+                "teaser",
+                "overview",
+                "both"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "reader_got",
+            "gap_or_error",
+            "fix_target"
+          ]
+        },
+        "motivation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "PASS",
+                "PARTIAL",
+                "MISREAD",
+                "MISSING"
+              ]
+            },
+            "reader_got": {
+              "type": "string"
+            },
+            "gap_or_error": {
+              "type": "string"
+            },
+            "fix_target": {
+              "type": "string",
+              "enum": [
+                "none",
+                "teaser",
+                "overview",
+                "both"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "reader_got",
+            "gap_or_error",
+            "fix_target"
+          ]
+        },
+        "contributions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "PASS",
+                "PARTIAL",
+                "MISREAD",
+                "MISSING"
+              ]
+            },
+            "reader_got": {
+              "type": "string"
+            },
+            "gap_or_error": {
+              "type": "string"
+            },
+            "fix_target": {
+              "type": "string",
+              "enum": [
+                "none",
+                "teaser",
+                "overview",
+                "both"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "reader_got",
+            "gap_or_error",
+            "fix_target"
+          ]
+        },
+        "method_overview": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "PASS",
+                "PARTIAL",
+                "MISREAD",
+                "MISSING"
+              ]
+            },
+            "reader_got": {
+              "type": "string"
+            },
+            "gap_or_error": {
+              "type": "string"
+            },
+            "fix_target": {
+              "type": "string",
+              "enum": [
+                "none",
+                "teaser",
+                "overview",
+                "both"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "reader_got",
+            "gap_or_error",
+            "fix_target"
+          ]
+        }
+      },
+      "required": [
+        "problem_formulation",
+        "motivation",
+        "contributions",
+        "method_overview"
+      ]
+    },
+    "slide_ification_risk": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "polish_directives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target_figure": {
+            "type": "string",
+            "enum": [
+              "teaser",
+              "overview"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "P0",
+              "P1",
+              "P2"
+            ]
+          },
+          "comprehension_gap": {
+            "type": "string"
+          },
+          "visual_edit": {
+            "type": "string"
+          },
+          "visual_encoding_strategy": {
+            "type": "string"
+          },
+          "avoid_text_bloat": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_figure",
+          "priority",
+          "comprehension_gap",
+          "visual_edit",
+          "visual_encoding_strategy",
+          "avoid_text_bloat"
+        ]
+      }
+    },
+    "teaser_revision_instruction": {
+      "type": "string"
+    },
+    "overview_revision_instruction": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "overall_verdict",
+    "ready_for_paper",
+    "dimensions",
+    "slide_ification_risk",
+    "polish_directives",
+    "teaser_revision_instruction",
+    "overview_revision_instruction",
+    "summary"
+  ]
+}

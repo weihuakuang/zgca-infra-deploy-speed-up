@@ -1,0 +1,941 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-07T03:11:25.517883+00:00",
+  "hardware": "2x NVIDIA A100-SXM4-80GB (Exclusive GPU1 concurrency=1; GPU0 billed at $1.64/hr full wall-clock)",
+  "s1_diagnostics": {
+    "agent_tool_baseline": {
+      "throughput_rps": 4.16,
+      "ttft_p99_ms": 1976.0,
+      "e2e_p99_ms": 3405.0,
+      "vram_peak_gb": 68.1,
+      "reward": 0.0
+    },
+    "s1_local_plateau_e2e_spread_pct": 0.8,
+    "case1_codex_only_s1": {
+      "throughput_rps": 4.54,
+      "ttft_p99_ms": 387.6,
+      "e2e_p99_ms": 2112.2,
+      "vram_peak_gb": 67.34,
+      "gpu1_s": 205.6,
+      "reward": 0.3564
+    },
+    "case1_free_chat_4b_s1": {
+      "throughput_rps": 4.16,
+      "ttft_p99_ms": 1975.7,
+      "e2e_p99_ms": 3404.2,
+      "vram_peak_gb": 59.71,
+      "gpu1_s": 250.9,
+      "reward": 0.0125
+    },
+    "guided_dsl_4b_s1": {
+      "throughput_rps": 4.55,
+      "ttft_p99_ms": 384.4,
+      "e2e_p99_ms": 2103.0,
+      "vram_peak_gb": 68.08,
+      "gpu1_s": 74.6,
+      "reward": 0.3576
+    },
+    "heuristic_only_s1": {
+      "throughput_rps": 4.56,
+      "ttft_p99_ms": 369.0,
+      "e2e_p99_ms": 2091.3,
+      "vram_peak_gb": 65.72,
+      "gpu1_s": 107.05,
+      "reward": 0.3645
+    },
+    "case2_s2_roofline_patch": {
+      "throughput_rps": 4.51,
+      "ttft_p99_ms": 441.1,
+      "e2e_p99_ms": 2182.9,
+      "vram_peak_gb": 59.34,
+      "gpu1_s": 93.3,
+      "reward": 0.3502
+    }
+  },
+  "s2_scheduler_parity_3arm": {
+    "evodeploy-heuristic-only": {
+      "hv": 0.1167,
+      "e2e_p99_ms": 2090.4,
+      "vram_gb": 60.98,
+      "total_usd": 0.3228
+    },
+    "openevolve-deploy-matched": {
+      "hv": 0.0664,
+      "e2e_p99_ms": 2130.8,
+      "vram_gb": 67.3,
+      "total_usd": 0.3377
+    },
+    "evodeploy-full": {
+      "hv": 0.0678,
+      "e2e_p99_ms": 2100.9,
+      "vram_gb": 67.27,
+      "total_usd": 0.6629
+    }
+  },
+  "s2_gateway_5arm_ablation": {
+    "baseline": {
+      "valid_steps_per_min": 312.74,
+      "dollars_per_dollar": 0.1688,
+      "ttft_p90_ms": 5114.6,
+      "ttft_p50_ms": 3089.2,
+      "prefix_hit_rate": 0.0073,
+      "slo_attainment": 0.0573,
+      "preemptions": 1,
+      "strict_ok": true
+    },
+    "baseline_hv": 0.0037,
+    "arms": {
+      "evodeploy-heuristic-uniform": {
+        "hv": 0.2198,
+        "delta_hv": 0.2161,
+        "best_steps_per_min": 493.4,
+        "best_dollars_per_dollar": 3.8506,
+        "best_ttft_p50_ms": 53.1,
+        "best_ttft_p90_ms": 9278.2,
+        "best_prefix_hit_rate": 0.7325,
+        "best_slo_attainment": 0.8177,
+        "wall_s": 342.2,
+        "api_usd": 0.3743,
+        "gpu0_usd": 0.0,
+        "gpu1_usd": 0.0458,
+        "total_usd": 0.4201,
+        "strict_ok": 4,
+        "total_candidates": 4,
+        "critique_revisions": 0,
+        "c_vs_openevolve": 0.5,
+        "c_openevolve_vs_arm": 0.0
+      },
+      "evodeploy-heuristic-only": {
+        "hv": 0.2184,
+        "delta_hv": 0.2147,
+        "best_steps_per_min": 492.52,
+        "best_dollars_per_dollar": 3.8467,
+        "best_ttft_p50_ms": 52.9,
+        "best_ttft_p90_ms": 9316.2,
+        "best_prefix_hit_rate": 0.7325,
+        "best_slo_attainment": 0.8177,
+        "wall_s": 330.6,
+        "api_usd": 0.37,
+        "gpu0_usd": 0.0,
+        "gpu1_usd": 0.046,
+        "total_usd": 0.4159,
+        "strict_ok": 4,
+        "total_candidates": 4,
+        "critique_revisions": 0,
+        "c_vs_openevolve": 0.5,
+        "c_openevolve_vs_arm": 0.0
+      },
+      "openevolve-deploy-matched": {
+        "hv": 0.213,
+        "delta_hv": 0.2093,
+        "best_steps_per_min": 488.71,
+        "best_dollars_per_dollar": 3.639,
+        "best_ttft_p50_ms": 61.2,
+        "best_ttft_p90_ms": 8863.5,
+        "best_prefix_hit_rate": 0.7305,
+        "best_slo_attainment": 0.8333,
+        "wall_s": 573.8,
+        "api_usd": 0.5368,
+        "gpu0_usd": 0.0,
+        "gpu1_usd": 0.0449,
+        "total_usd": 0.5817,
+        "strict_ok": 4,
+        "total_candidates": 4,
+        "critique_revisions": 0
+      },
+      "evodeploy-no-critique": {
+        "hv": 0.1866,
+        "delta_hv": 0.1829,
+        "best_steps_per_min": 471.39,
+        "best_dollars_per_dollar": 3.6478,
+        "best_ttft_p50_ms": 56.8,
+        "best_ttft_p90_ms": 9682.1,
+        "best_prefix_hit_rate": 0.7321,
+        "best_slo_attainment": 0.8229,
+        "wall_s": 429.4,
+        "api_usd": 0.4084,
+        "gpu0_usd": 0.1956,
+        "gpu1_usd": 0.0463,
+        "total_usd": 0.6503,
+        "strict_ok": 4,
+        "total_candidates": 4,
+        "critique_revisions": 0,
+        "c_vs_openevolve": 0.25,
+        "c_openevolve_vs_arm": 0.333
+      },
+      "evodeploy-full": {
+        "hv": 0.2079,
+        "delta_hv": 0.2042,
+        "best_steps_per_min": 488.44,
+        "best_dollars_per_dollar": 3.6985,
+        "best_ttft_p50_ms": 55.3,
+        "best_ttft_p90_ms": 9316.3,
+        "best_prefix_hit_rate": 0.7325,
+        "best_slo_attainment": 0.8333,
+        "wall_s": 1002.3,
+        "api_usd": 0.8953,
+        "gpu0_usd": 0.4566,
+        "gpu1_usd": 0.0445,
+        "total_usd": 1.3964,
+        "strict_ok": 4,
+        "total_candidates": 4,
+        "critique_revisions": 3,
+        "c_vs_openevolve": 0.5,
+        "c_openevolve_vs_arm": 0.2
+      }
+    }
+  },
+  "s2_gateway_3seed_holdout": {
+    "seeds": [
+      6026,
+      7026,
+      8026
+    ],
+    "arms": {
+      "evodeploy-hybrid": {
+        "n_runs": 3,
+        "per_seed": [
+          {
+            "seed": 6026,
+            "hv": 0.220868,
+            "steps_per_min": 503.65,
+            "dollars_per_dollar": 3.6768,
+            "ttft_p90_ms": 9173.7,
+            "wall_s": 396.64,
+            "total_usd": 0.383975
+          },
+          {
+            "seed": 7026,
+            "hv": 0.200062,
+            "steps_per_min": 470.54,
+            "dollars_per_dollar": 3.6064,
+            "ttft_p90_ms": 9554.73,
+            "wall_s": 403.09,
+            "total_usd": 0.384255
+          },
+          {
+            "seed": 8026,
+            "hv": 0.209985,
+            "steps_per_min": 484.11,
+            "dollars_per_dollar": 3.8005,
+            "ttft_p90_ms": 9637.54,
+            "wall_s": 520.22,
+            "total_usd": 0.412872
+          }
+        ],
+        "hv_median": 0.21,
+        "hv_minmax": [
+          0.2001,
+          0.2209
+        ],
+        "hv_ci95": {
+          "mean": 0.2103,
+          "ci_low": 0.2034,
+          "ci_high": 0.2139,
+          "n": 3
+        },
+        "dpd_median": 3.6768,
+        "dpd_ci95": {
+          "mean": 3.6946,
+          "ci_low": 3.6299,
+          "ci_high": 3.6946,
+          "n": 3
+        },
+        "steps_median": 484.11,
+        "wall_median": 403.1,
+        "usd_median": 0.3843
+      },
+      "evodeploy-heuristic-only": {
+        "n_runs": 3,
+        "per_seed": [
+          {
+            "seed": 6026,
+            "hv": 0.216343,
+            "steps_per_min": 504.7,
+            "dollars_per_dollar": 3.7055,
+            "ttft_p90_ms": 9520.21,
+            "wall_s": 251.86,
+            "total_usd": 0.312003
+          },
+          {
+            "seed": 7026,
+            "hv": 0.199915,
+            "steps_per_min": 487.41,
+            "dollars_per_dollar": 3.6114,
+            "ttft_p90_ms": 9635.55,
+            "wall_s": 253.92,
+            "total_usd": 0.313613
+          },
+          {
+            "seed": 8026,
+            "hv": 0.204549,
+            "steps_per_min": 495.68,
+            "dollars_per_dollar": 3.6628,
+            "ttft_p90_ms": 9673.47,
+            "wall_s": 251.83,
+            "total_usd": 0.313494
+          }
+        ],
+        "hv_median": 0.2045,
+        "hv_minmax": [
+          0.1999,
+          0.2163
+        ],
+        "hv_ci95": {
+          "mean": 0.2069,
+          "ci_low": 0.2015,
+          "ci_high": 0.2109,
+          "n": 3
+        },
+        "dpd_median": 3.6628,
+        "dpd_ci95": {
+          "mean": 3.6599,
+          "ci_low": 3.6285,
+          "ci_high": 3.6741,
+          "n": 3
+        },
+        "steps_median": 495.68,
+        "wall_median": 251.9,
+        "usd_median": 0.3135
+      },
+      "openevolve-deploy-matched": {
+        "n_runs": 3,
+        "per_seed": [
+          {
+            "seed": 6026,
+            "hv": 0.141643,
+            "steps_per_min": 479.03,
+            "dollars_per_dollar": 2.3274,
+            "ttft_p90_ms": 8256.42,
+            "wall_s": 497.36,
+            "total_usd": 0.460762
+          },
+          {
+            "seed": 7026,
+            "hv": 0.27002,
+            "steps_per_min": 544.23,
+            "dollars_per_dollar": 3.8732,
+            "ttft_p90_ms": 9210.15,
+            "wall_s": 444.09,
+            "total_usd": 0.426576
+          },
+          {
+            "seed": 8026,
+            "hv": 0.121628,
+            "steps_per_min": 416.18,
+            "dollars_per_dollar": 3.1288,
+            "ttft_p90_ms": 13649.65,
+            "wall_s": 444.16,
+            "total_usd": 0.428276
+          }
+        ],
+        "hv_median": 0.1416,
+        "hv_minmax": [
+          0.1216,
+          0.27
+        ],
+        "hv_ci95": {
+          "mean": 0.1778,
+          "ci_low": 0.1778,
+          "ci_high": 0.2272,
+          "n": 3
+        },
+        "dpd_median": 3.1288,
+        "dpd_ci95": {
+          "mean": 3.1098,
+          "ci_low": 2.8427,
+          "ci_high": 3.6251,
+          "n": 3
+        },
+        "steps_median": 479.03,
+        "wall_median": 444.2,
+        "usd_median": 0.4283
+      }
+    }
+  },
+  "s2_gateway_cross_axis_transfer": {
+    "primary_vllm_qwen3_8b_codex": {
+      "label": "Primary: Codex × Qwen3-8B (vLLM)",
+      "engine": "vLLM 0.30.0",
+      "model": "Qwen3-8B (Dense)",
+      "executor": "Codex",
+      "baseline": {
+        "valid_steps_per_min": 312.74,
+        "dollars_per_dollar": 0.1688,
+        "ttft_p90_ms": 5114.6,
+        "ttft_p50_ms": 3089.2,
+        "prefix_hit_rate": 0.0073,
+        "slo_attainment": 0.0573,
+        "preemptions": 1,
+        "strict_ok": true
+      },
+      "baseline_hv": 0.0037,
+      "best_dpd": 3.8467,
+      "dpd_gain_x": 22.79,
+      "arms": {
+        "evodeploy-heuristic-only": {
+          "hv": 0.2184,
+          "delta_hv": 0.2147,
+          "best_steps_per_min": 492.52,
+          "best_dollars_per_dollar": 3.8467,
+          "best_ttft_p50_ms": 52.9,
+          "best_ttft_p90_ms": 9316.2,
+          "best_prefix_hit_rate": 0.7325,
+          "best_slo_attainment": 0.8177,
+          "wall_s": 330.6,
+          "api_usd": 0.37,
+          "gpu0_usd": 0.0,
+          "gpu1_usd": 0.046,
+          "total_usd": 0.4159,
+          "strict_ok": 4,
+          "total_candidates": 4,
+          "critique_revisions": 0,
+          "c_vs_openevolve": 0.5,
+          "c_openevolve_vs_arm": 0.0
+        },
+        "openevolve-deploy-matched": {
+          "hv": 0.213,
+          "delta_hv": 0.2093,
+          "best_steps_per_min": 488.71,
+          "best_dollars_per_dollar": 3.639,
+          "best_ttft_p50_ms": 61.2,
+          "best_ttft_p90_ms": 8863.5,
+          "best_prefix_hit_rate": 0.7305,
+          "best_slo_attainment": 0.8333,
+          "wall_s": 573.8,
+          "api_usd": 0.5368,
+          "gpu0_usd": 0.0,
+          "gpu1_usd": 0.0449,
+          "total_usd": 0.5817,
+          "strict_ok": 4,
+          "total_candidates": 4,
+          "critique_revisions": 0
+        }
+      }
+    },
+    "cross_executor_vllm_qwen3_8b_agy": {
+      "label": "Cross-Executor: AGY × Qwen3-8B (vLLM)",
+      "engine": "vLLM 0.30.0",
+      "model": "Qwen3-8B (Dense)",
+      "executor": "AGY",
+      "baseline": {
+        "valid_steps_per_min": 312.74,
+        "dollars_per_dollar": 0.1688,
+        "slo_attainment": 0.0573,
+        "ttft_p50_ms": 3089.2,
+        "ttft_p90_ms": 5114.6,
+        "prefix_hit_rate": 0.0073,
+        "preemptions": 1
+      },
+      "baseline_hv": 0.0037,
+      "arms": {
+        "evodeploy-heuristic-only": {
+          "hv": 0.2233,
+          "delta_hv": 0.2196,
+          "best_steps_per_min": 501.59,
+          "best_dollars_per_dollar": 3.7891,
+          "dpd_gain_x": 22.45,
+          "steps_gain_x": 1.6,
+          "slo_attainment": 0.8281,
+          "prefix_hit_rate": 0.7311,
+          "ttft_p50_ms": 63.8,
+          "ttft_p90_ms": 9617.5,
+          "wall_s": 414.6,
+          "total_usd": 0.5615,
+          "strict_ok": 4,
+          "total_candidates": 4,
+          "norm_frontier": [
+            [
+              0.22548,
+              0.021798165137614678,
+              0.7480100502512562
+            ],
+            [
+              0.5853200000000001,
+              0.6689724770642201,
+              0.5378030150753769
+            ],
+            [
+              0.6031799999999999,
+              0.6860733944954128,
+              0.5217341708542713
+            ],
+            [
+              0.591,
+              0.6572293577981652,
+              0.5343582914572864
+            ]
+          ]
+        },
+        "openevolve-deploy-matched": {
+          "hv": 0.3694,
+          "delta_hv": 0.3657,
+          "best_steps_per_min": 587.65,
+          "best_dollars_per_dollar": 4.1558,
+          "dpd_gain_x": 24.62,
+          "steps_gain_x": 1.88,
+          "slo_attainment": 0.776,
+          "prefix_hit_rate": 0.7308,
+          "ttft_p50_ms": 67.7,
+          "ttft_p90_ms": 8861.9,
+          "wall_s": 905.5,
+          "total_usd": 1.1971,
+          "strict_ok": 4,
+          "total_candidates": 4,
+          "norm_frontier": [
+            [
+              0.7388599999999999,
+              0.7300733944954129,
+              0.5656577889447236
+            ],
+            [
+              0.51358,
+              0.3642752293577981,
+              0.7754723618090452
+            ],
+            [
+              0.7753,
+              0.7533577981651377,
+              0.5597050251256281
+            ]
+          ]
+        }
+      },
+      "c_metrics": {}
+    },
+    "cross_family_vllm_llama31_8b_codex": {
+      "label": "Cross-Family: Codex × Llama-3.1-8B (vLLM)",
+      "engine": "vLLM 0.30.0",
+      "model": "Llama-3.1-8B-Instruct (Dense)",
+      "executor": "Codex",
+      "baseline": {
+        "valid_steps_per_min": 291.41,
+        "dollars_per_dollar": 0.2778,
+        "slo_attainment": 0.0938,
+        "ttft_p50_ms": 2828.32,
+        "ttft_p90_ms": 3872.18,
+        "tpot_p90_ms": 66.27,
+        "e2e_p99": 13727.79,
+        "prefix_hit_rate": 0.0151,
+        "preemptions": 3,
+        "wall_s": 39.53,
+        "seed": 70057
+      },
+      "baseline_hv": 0.0062,
+      "arms": {
+        "evodeploy-heuristic-only": {
+          "hv": 0.0971,
+          "delta_hv": 0.0909,
+          "best_steps_per_min": 378.57,
+          "best_dollars_per_dollar": 3.0759,
+          "dpd_gain_x": 11.07,
+          "steps_gain_x": 1.3,
+          "slo_attainment": 0.8542,
+          "prefix_hit_rate": 0.7608,
+          "ttft_p50_ms": 110.4,
+          "ttft_p90_ms": 11789.0,
+          "wall_s": 272.3,
+          "total_usd": 0.3222,
+          "strict_ok": 3,
+          "total_candidates": 3,
+          "norm_frontier": [
+            [
+              0.18282000000000004,
+              0.041798165137614675,
+              0.810443216080402
+            ],
+            [
+              0.38198000000000004,
+              0.5117064220183486,
+              0.4496326633165829
+            ],
+            [
+              0.35714,
+              0.5552110091743119,
+              0.4126145728643216
+            ]
+          ]
+        },
+        "openevolve-deploy-matched": {
+          "hv": 0.0914,
+          "delta_hv": 0.0852,
+          "best_steps_per_min": 391.53,
+          "best_dollars_per_dollar": 2.8827,
+          "dpd_gain_x": 10.38,
+          "steps_gain_x": 1.34,
+          "slo_attainment": 0.8542,
+          "prefix_hit_rate": 0.7621,
+          "ttft_p50_ms": 56.0,
+          "ttft_p90_ms": 11140.3,
+          "wall_s": 497.8,
+          "total_usd": 0.4526,
+          "strict_ok": 3,
+          "total_candidates": 3,
+          "norm_frontier": [
+            [
+              0.18282000000000004,
+              0.041798165137614675,
+              0.810443216080402
+            ],
+            [
+              0.38305999999999996,
+              0.5197614678899083,
+              0.4452100502512563
+            ]
+          ]
+        }
+      },
+      "c_metrics": {}
+    },
+    "cross_arch_vllm_qwen36_35b_moe_codex": {
+      "label": "Cross-Arch: Codex × Qwen3.6-35B-A3B MoE (vLLM)",
+      "engine": "vLLM 0.30.0",
+      "model": "Qwen3.6-35B-A3B (67GB Sparse MoE)",
+      "executor": "Codex",
+      "baseline": {
+        "valid_steps_per_min": 357.59,
+        "dollars_per_dollar": 0.2606,
+        "slo_attainment": 0.0885,
+        "ttft_p50_ms": 1688.95,
+        "ttft_p90_ms": 5197.86,
+        "tpot_p90_ms": 102.59,
+        "e2e_p99": 12931.02,
+        "prefix_hit_rate": 0.2281,
+        "preemptions": 0,
+        "wall_s": 32.22,
+        "seed": 17983
+      },
+      "baseline_hv": 0.0091,
+      "arms": {
+        "evodeploy-heuristic-only": {
+          "hv": 0.0692,
+          "delta_hv": 0.0602,
+          "best_steps_per_min": 374.56,
+          "best_dollars_per_dollar": 2.7282,
+          "dpd_gain_x": 10.47,
+          "steps_gain_x": 1.05,
+          "slo_attainment": 0.7865,
+          "prefix_hit_rate": 0.5532,
+          "ttft_p50_ms": 292.4,
+          "ttft_p90_ms": 13115.9,
+          "wall_s": 274.2,
+          "total_usd": 0.326,
+          "strict_ok": 3,
+          "total_candidates": 3,
+          "norm_frontier": [
+            [
+              0.31517999999999996,
+              0.03864220183486239,
+              0.7438261306532663
+            ],
+            [
+              0.33124000000000003,
+              0.4872844036697248,
+              0.37976934673366836
+            ],
+            [
+              0.34912,
+              0.49141284403669727,
+              0.3459336683417085
+            ]
+          ]
+        },
+        "openevolve-deploy-matched": {
+          "hv": 0.089,
+          "delta_hv": 0.08,
+          "best_steps_per_min": 364.02,
+          "best_dollars_per_dollar": 2.5691,
+          "dpd_gain_x": 9.86,
+          "steps_gain_x": 1.02,
+          "slo_attainment": 0.7604,
+          "prefix_hit_rate": 0.5514,
+          "ttft_p50_ms": 295.1,
+          "ttft_p90_ms": 13252.4,
+          "wall_s": 439.2,
+          "total_usd": 0.4247,
+          "strict_ok": 3,
+          "total_candidates": 3,
+          "norm_frontier": [
+            [
+              0.31517999999999996,
+              0.03864220183486239,
+              0.7438261306532663
+            ],
+            [
+              0.32803999999999994,
+              0.46222018348623856,
+              0.33907336683417083
+            ],
+            [
+              0.38094000000000006,
+              0.22724770642201833,
+              0.6867055276381909
+            ],
+            [
+              0.32367999999999997,
+              0.25779816513761467,
+              0.6175256281407036
+            ]
+          ]
+        }
+      },
+      "c_metrics": {}
+    },
+    "cross_engine_sglang_qwen3_8b_codex": {
+      "label": "Cross-Engine: Codex × Qwen3-8B (SGLang 0.5.9)",
+      "engine": "SGLang 0.5.9",
+      "model": "Qwen3-8B (Dense)",
+      "executor": "Codex",
+      "baseline": {
+        "valid_steps_per_min": 256.99,
+        "dollars_per_dollar": 0.1601,
+        "slo_attainment": 0.0573,
+        "ttft_p50_ms": 3746.9,
+        "ttft_p90_ms": 10813.95,
+        "tpot_p90_ms": 106.76,
+        "e2e_p99": 21587.91,
+        "prefix_hit_rate": 0.0076,
+        "preemptions": 0,
+        "wall_s": 44.83,
+        "seed": 43645
+      },
+      "baseline_hv": 0.0011,
+      "arms": {
+        "evodeploy-hybrid": {
+          "hv": 0.2001,
+          "delta_hv": 0.199,
+          "best_steps_per_min": 482.43,
+          "best_dollars_per_dollar": 3.5617,
+          "dpd_gain_x": 22.25,
+          "steps_gain_x": 1.88,
+          "slo_attainment": 0.8229,
+          "prefix_hit_rate": 0.7181,
+          "ttft_p50_ms": 58.8,
+          "ttft_p90_ms": 9463.7,
+          "wall_s": 441.2,
+          "total_usd": 0.4082,
+          "strict_ok": 3,
+          "total_candidates": 3,
+          "norm_frontier": [
+            [
+              0.5140399999999999,
+              0.5086605504587156,
+              0.5577346733668341
+            ],
+            [
+              0.56486,
+              0.644348623853211,
+              0.5294638190954774
+            ]
+          ]
+        },
+        "evodeploy-heuristic-only": {
+          "hv": 0.1745,
+          "delta_hv": 0.1735,
+          "best_steps_per_min": 434.13,
+          "best_dollars_per_dollar": 3.2593,
+          "dpd_gain_x": 20.36,
+          "steps_gain_x": 1.69,
+          "slo_attainment": 0.7969,
+          "prefix_hit_rate": 0.733,
+          "ttft_p50_ms": 53.5,
+          "ttft_p90_ms": 9909.9,
+          "wall_s": 266.0,
+          "total_usd": 0.3169,
+          "strict_ok": 3,
+          "total_candidates": 3,
+          "norm_frontier": [
+            [
+              0.5388,
+              0.6278532110091744,
+              0.5159753768844221
+            ]
+          ]
+        },
+        "openevolve-deploy-matched": {
+          "hv": 0.1769,
+          "delta_hv": 0.1758,
+          "best_steps_per_min": 468.02,
+          "best_dollars_per_dollar": 3.5028,
+          "dpd_gain_x": 21.88,
+          "steps_gain_x": 1.82,
+          "slo_attainment": 0.8333,
+          "prefix_hit_rate": 0.7011,
+          "ttft_p50_ms": 68.9,
+          "ttft_p90_ms": 9857.8,
+          "wall_s": 409.0,
+          "total_usd": 0.4138,
+          "strict_ok": 3,
+          "total_candidates": 3,
+          "norm_frontier": [
+            [
+              0.49416,
+              0.5952660550458716,
+              0.522643216080402
+            ],
+            [
+              0.53604,
+              0.6335412844036697,
+              0.509656783919598
+            ]
+          ]
+        }
+      },
+      "c_metrics": {
+        "hybrid_vs_evodeploy-heuristic-only": 1.0,
+        "evodeploy-heuristic-only_vs_hybrid": 0.0,
+        "hybrid_vs_openevolve-deploy-matched": 1.0,
+        "openevolve-deploy-matched_vs_hybrid": 0.0
+      }
+    },
+    "combined_sglang_qwen36_35b_moe_agy": {
+      "label": "Combined Multi-Axis: AGY × Qwen3.6-35B-A3B MoE (SGLang 0.5.9)",
+      "engine": "SGLang 0.5.9",
+      "model": "Qwen3.6-35B-A3B (67GB Sparse MoE)",
+      "executor": "AGY",
+      "baseline": {
+        "valid_steps_per_min": 180.96,
+        "dollars_per_dollar": 0.083,
+        "slo_attainment": 0.0521,
+        "ttft_p50_ms": 12327.38,
+        "ttft_p90_ms": 12969.55,
+        "tpot_p90_ms": 52.45,
+        "e2e_p99": 16792.2,
+        "prefix_hit_rate": 0.0,
+        "preemptions": 0,
+        "wall_s": 63.66,
+        "seed": 71410
+      },
+      "baseline_hv": 0.0,
+      "arms": {
+        "evodeploy-hybrid": {
+          "hv": 0.0,
+          "delta_hv": 0.0,
+          "best_steps_per_min": 211.14,
+          "best_dollars_per_dollar": 1.5913,
+          "dpd_gain_x": 19.17,
+          "steps_gain_x": 1.17,
+          "slo_attainment": 0.7604,
+          "prefix_hit_rate": 0.0061,
+          "ttft_p50_ms": 1019.0,
+          "ttft_p90_ms": 21276.0,
+          "wall_s": 695.9,
+          "total_usd": 0.766,
+          "strict_ok": 3,
+          "total_candidates": 3,
+          "norm_frontier": []
+        },
+        "evodeploy-heuristic-only": {
+          "hv": 0.0022,
+          "delta_hv": 0.0022,
+          "best_steps_per_min": 219.62,
+          "best_dollars_per_dollar": 1.8088,
+          "dpd_gain_x": 21.79,
+          "steps_gain_x": 1.21,
+          "slo_attainment": 0.8281,
+          "prefix_hit_rate": 0.0,
+          "ttft_p50_ms": 2435.1,
+          "ttft_p90_ms": 22515.7,
+          "wall_s": 439.5,
+          "total_usd": 0.4716,
+          "strict_ok": 3,
+          "total_candidates": 3,
+          "norm_frontier": [
+            [
+              0.061019999999999984,
+              0.30605504587155963,
+              0.11893115577889445
+            ]
+          ]
+        },
+        "openevolve-deploy-matched": {
+          "hv": 0.001,
+          "delta_hv": 0.001,
+          "best_steps_per_min": 229.51,
+          "best_dollars_per_dollar": 1.8271,
+          "dpd_gain_x": 22.01,
+          "steps_gain_x": 1.27,
+          "slo_attainment": 0.8385,
+          "prefix_hit_rate": 0.0,
+          "ttft_p50_ms": 1990.4,
+          "ttft_p90_ms": 20170.8,
+          "wall_s": 791.0,
+          "total_usd": 0.8965,
+          "strict_ok": 3,
+          "total_candidates": 3,
+          "norm_frontier": [
+            [
+              0.0545,
+              0.29893577981651376,
+              0.06223919597989956
+            ]
+          ]
+        }
+      },
+      "c_metrics": {
+        "hybrid_vs_evodeploy-heuristic-only": 0.0,
+        "evodeploy-heuristic-only_vs_hybrid": 0.0,
+        "hybrid_vs_openevolve-deploy-matched": 0.0,
+        "openevolve-deploy-matched_vs_hybrid": 0.0
+      }
+    }
+  },
+  "tier1_external_benchmarks": {
+    "infrathon_lmcache_full155": {
+      "v001_seed": {
+        "aggregate": 43.95,
+        "device": 461.37,
+        "host": 25.05,
+        "host_duplex": 25.48,
+        "trace": 25.52,
+        "overlap": 5.42
+      },
+      "v005": {
+        "aggregate": 62.15,
+        "device": 523.98,
+        "host": 28.04,
+        "host_duplex": 40.81,
+        "trace": 23.24,
+        "overlap": 13.92
+      },
+      "v006_best": {
+        "aggregate": 62.71,
+        "device": 523.74,
+        "host": 28.63,
+        "host_duplex": 40.81,
+        "trace": 23.76,
+        "overlap": 14.0
+      },
+      "gain_pct": {
+        "aggregate": 42.7,
+        "overlap": 158.3,
+        "host_duplex": 60.2,
+        "device": 13.5
+      }
+    },
+    "inferencebench_scenario_c": {
+      "vllm_default": 1.8429,
+      "prefix_off_pitfall": 1.7534,
+      "evodeploy_bf16_lossless": 1.8552,
+      "evodeploy_fp8_kv": 1.884
+    },
+    "inferencebench_scenario_d": {
+      "vllm_default": 3.3201,
+      "evodeploy_bf16_lossless": 3.3838,
+      "evodeploy_fp8_kv": 3.3476
+    },
+    "lmsysdojo_vllm_4696_32k_ms": {
+      "quadratic_pre_4696": 453.94,
+      "vllm_030_sha256": 3.58,
+      "evodeploy_uint32_blake2b": 1.46
+    },
+    "long_context_24k_dual_scenario": {
+      "first_read_ttft_p50_ms": 1009.46,
+      "first_read_ttft_p95_ms": 2489.67,
+      "follow_up_ttft_p50_ms": 72.8,
+      "follow_up_ttft_p95_ms": 2283.46,
+      "qa_accuracy": 1.0,
+      "within_5s_valid_rate": 1.0
+    }
+  }
+}
