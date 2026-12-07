@@ -1,43 +1,32 @@
-\documentclass[10pt,twocolumn]{article}
+\documentclass{article}
 
-\usepackage[margin=0.64in,columnsep=0.24in]{geometry}
-\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
-\setlength{\dblfloatsep}{6pt plus 2pt minus 2pt}
-\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
-\renewcommand{\topfraction}{0.92}
-\renewcommand{\dbltopfraction}{0.92}
-\renewcommand{\textfraction}{0.07}
+\usepackage{neurips_2026}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{lmodern}
 \usepackage{microtype}
-\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsmath,amsfonts}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{tabularx}
 \usepackage{multirow}
-\usepackage{xcolor}
 \usepackage{enumitem}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
 \usepackage[hidelinks]{hyperref}
-
-\definecolor{EvoBlue}{HTML}{1D4ED8}
-\definecolor{EvoTeal}{HTML}{0F766E}
-\definecolor{EvoAlert}{HTML}{DC2626}
 
 \setlist[itemize]{leftmargin=*, itemsep=1.5pt, topsep=2pt, parsep=0pt}
 \setlist[enumerate]{leftmargin=*, itemsep=1.5pt, topsep=2pt, parsep=0pt}
 
-\title{\vspace{-1.2em}\Large\bfseries EvoDeploy: Training-Free Two-Stage Co-Evolution for\\Lossless LLM Serving Deployment\vspace{-0.4em}}
-\author{Anonymous Authors\\{\normalsize Submission Draft --- Grounded Strictly in Verified Real-Hardware Telemetry}}
-\date{}
+\title{EvoDeploy: Training-Free Two-Stage Co-Evolution for\\Lossless LLM Serving Deployment}
+\author{Anonymous Author(s)}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Deploying frozen large language models (LLMs) under multi-turn agentic workloads exposes severe memory-bandwidth and KV-cache thrashing bottlenecks that static engine defaults cannot resolve.
-Existing deployment optimizers either restrict search to upstream engine knobs ($\mathcal{S}_1$), rely on expensive reinforcement learning or handcrafted simulators, or invoke unconstrained coding agents and uncalibrated small language models (SLMs) that waste GPU hours on failed restarts and unstable patches.
+Deploying frozen large language models (LLMs) under multi-turn agentic workloads exposes memory-bandwidth and KV-cache thrashing bottlenecks that static engine defaults cannot resolve.
+Existing deployment optimizers either restrict search to upstream engine knobs ($\mathcal{S}_1$), rely on reinforcement learning or handcrafted simulators, or invoke unconstrained coding agents and uncalibrated small language models (SLMs) that waste GPU hours on failed restarts and unstable patches.
 We ask whether a strictly \emph{training-free}, zero-invasion optimization harness can discover lossless middleware code policies ($\mathcal{S}_2$) that outperform strong evolutionary and heuristic baselines under full-stack resource parity.
-We introduce \textbf{EvoDeploy}, a two-stage co-evolution harness that combines a deterministic Stage~I physical warm-start (\emph{Roofline+UCB1}) over a typed action domain with Stage~II open whitelisted middleware synthesis, non-parametric hardware memory, and a three-stage lossless verification funnel enforcing trace-level deterministic equivalence within a declared invariant envelope $\mathcal{E}$.
+We introduce \textbf{EvoDeploy}, a two-stage co-evolution harness that combines a deterministic Stage~I physical warm-start (\emph{Roofline+UCB1}) over a typed action domain with Stage~II open whitelisted middleware synthesis, non-parametric hardware memory, and a staged lossless verification funnel enforcing trace-level deterministic equivalence within a declared invariant envelope $\mathcal{E}$.
 Evaluated exclusively on a real $2\times\text{A100-80GB}$ testbed under full-stack GPU and API cost accounting, EvoDeploy-Hybrid achieves $+48.3\%$ higher median 3D Pareto hypervolume than parity-locked OpenEvolve across three paired holdout seeds ($0.2100$ vs.\ $0.1416$) with zero seed collapse and $10.3\%$ lower median cost, while strictly dominating both Roofline+UCB1 and OpenEvolve on SGLang RadixAttention ($\operatorname{C} = 1.000$ vs.\ $0.000$, $22.2\times$ economic goodput).
 Zero-edit transfer spans two serving engines (vLLM, SGLang), dense and $67\text{GB}$ hybrid-attention sparse MoE models, two frontier coding executors, and external CUDA operator benchmarks ($+42.7\%$ on 155-case LMCache).
 \end{abstract}
@@ -46,36 +35,37 @@ Zero-edit transfer spans two serving engines (vLLM, SGLang), dense and $67\text{
 \section{Introduction}
 \label{sec:intro}
 
-Serving modern foundation models for concurrent multi-turn coding agents differs fundamentally from single-turn text generation.
-Each agent session interleaves long growing prompt prefixes with external tool execution pauses, keeping tens of gigabytes of KV state warm while concurrent sessions compete for scarce GPU HBM capacity~\cite{kwon2023vllm,zheng2024sglang,wang2024burstgpt}.
-Under default passthrough scheduling on both vLLM and SGLang, $48$-way concurrent coding traces suffer catastrophic KV thrashing: prefix cache hit rates collapse below $1\%$, tail time-to-first-token (TTFT) spikes past $5\text{--}12\text{s}$, and SLO-compliant economic goodput drops to $\$0.08\text{--}\$0.17$ per dollar~\cite{infrathon2026,serverbench2026}.
+Serving modern foundation models for concurrent multi-turn coding agents differs from single-turn text generation.
+Each agent session interleaves long growing prompt prefixes with external tool execution pauses, keeping tens of gigabytes of KV state warm while concurrent sessions compete for scarce GPU HBM capacity~\citep{kwon2023vllm,zheng2024sglang,wang2024burstgpt}.
+Under default passthrough scheduling on both vLLM and SGLang, $48$-way concurrent coding traces suffer severe KV thrashing: prefix cache hit rates collapse below $1\%$, tail time-to-first-token (TTFT) spikes past $5\text{--}12\text{s}$, and SLO-compliant economic goodput drops to $\$0.08\text{--}\$0.17$ per dollar~\citep{infrathon2026,serverbench2026}.
 
-Automated deployment optimization has emerged as a promising remedy, yet recent systems evaluations reveal sharp structural failure modes.
-Pure parameter search over engine flags ($\mathcal{S}_1$, e.g., SMAC3~\cite{lindauer2022smac3}) saturates rapidly on multi-turn agentic workloads, where admission control and KV working-set protection require stateful middleware logic ($\mathcal{S}_2$) rather than scalar tuning alone.
-Conversely, unconstrained coding agents and open-ended evolutionary loops such as OpenEvolve~\cite{openevolve2025,novikov2025alphaevolve} spend most of their budget on engine cold restarts, weakest-link multi-edit regressions, and high-variance trajectories~\cite{inferencebench2026}.
-Meanwhile, coupling an untrained local small language model (SLM) as a free-form controller or hard critic can actively degrade search: in controlled hardware ablations, free-chat $4\text{B}$ steering hallucinates illegal parameters, and uncalibrated hard critique falsely triggers re-synthesis in $3/4$ rounds, inflating total dollar cost by $3.36\times$.
+Automated deployment optimization targets these bottlenecks, yet existing methods fail along three distinct axes.
+Pure parameter search over engine flags ($\mathcal{S}_1$, e.g., SMAC3~\citep{lindauer2022smac3}) saturates rapidly on multi-turn agentic workloads, where admission control and KV working-set protection require stateful middleware logic ($\mathcal{S}_2$) rather than scalar tuning alone.
+Conversely, unconstrained coding agents and open-ended evolutionary loops such as OpenEvolve~\citep{openevolve2025,novikov2025alphaevolve} spend most of their budget on engine cold restarts, weakest-link multi-edit regressions, and high-variance trajectories~\citep{inferencebench2026}.
+Meanwhile, coupling an untrained local small language model (SLM) as a free-form controller or hard critic can degrade search: in controlled hardware ablations, free-chat $4\text{B}$ steering hallucinates illegal parameters, and uncalibrated hard critique falsely triggers re-synthesis in $3/4$ rounds, inflating total cost by $3.36\times$.
 
-\begin{figure*}[t]
+\begin{figure}[t]
   \centering
   \includegraphics[width=0.96\textwidth]{figures/fig1_teaser.pdf}
-  \vspace{-1.0em}
-  \caption{Overview of the lossless deployment problem, three empirically diagnosed failure regimes of prior loops, and reconciled real-hardware outcomes on $2\times\text{A100-80GB}$. (a)~Offered-load replay separates steady-state SLA goodput scoring over $[t_{\mathrm{warm}}, t_{\mathrm{arr\_end}}]$ from full-drain lossless admission $\mathcal{G}_{\mathrm{strict}}(x; W, \mathcal{E}) = 1$ under matched resource caps $(T_{\max}, B_{\max})$. (b)~S1 tuning plateaus ($0.8\%$ E2E spread), free-chat SLM hallucinations, and restart/patch collapse motivate joint $\mathcal{S}_1 \times \mathcal{S}_2$ evolution, typed action grammars, and staged lossless verification. (c)~On paired three-seed holdout (vLLM 0.30), EvoDeploy-Hybrid eliminates the $2/3$ seed collapse of parity-locked OpenEvolve ($+48.3\%$ median HV at lower cost) and transfers zero-edit across executors, engines, dense/MoE models, and CUDA operator benchmarks.}
+  \vspace{-0.6em}
+  \caption{Overview of the lossless deployment problem, three empirically diagnosed failure regimes of prior loops, and reconciled real-hardware outcomes on $2\times\text{A100-80GB}$. (a)~Offered-load replay separates steady-state SLA goodput scoring over $[t_{\mathrm{warm}}, t_{\mathrm{arr\_end}}]$ from full-drain lossless admission $\mathcal{G}_{\mathrm{strict}}(x; W, \mathcal{E}) = 1$ under matched resource caps $(T_{\max}, B_{\max})$. (b)~S1 tuning plateaus ($0.8\%$ E2E spread), free-chat SLM hallucinations, and restart/patch collapse motivate joint $\mathcal{S}_1 \times \mathcal{S}_2$ evolution, typed action grammars, and staged lossless verification. (c)~On paired three-seed holdout (vLLM~0.30), EvoDeploy-Hybrid eliminates the $2/3$ seed collapse of parity-locked OpenEvolve ($+48.3\%$ median HV at lower cost) and transfers zero-edit across executors, engines, dense/MoE models, and CUDA operator benchmarks.}
   \label{fig:teaser}
-  \vspace{-0.8em}
-\end{figure*}
+  \vspace{-0.4em}
+\end{figure}
 
-In this paper, we ask: \emph{how can a strictly training-free, zero-invasion deployment harness reliably combine the low-cost stability of physical bottleneck heuristics with the unbounded algorithmic ceiling of frontier code synthesis under strict lossless verification?}
-To answer this question without conflating harness mechanics with model post-training~\cite{lmsysdojo2026}, simulator fidelity~\cite{a2optimizer2026}, or invasive engine forks~\cite{rsinfer2026,usmith2026}, we design and evaluate \textbf{EvoDeploy} under pre-registered Kill Criteria and a locked full-stack resource parity contract.
+In this paper, we ask how a strictly training-free, zero-invasion deployment harness can reliably combine the low-cost stability of physical bottleneck heuristics with the algorithmic ceiling of frontier code synthesis under strict lossless verification.
+To answer this question without conflating harness mechanics with model post-training~\citep{lmsysdojo2026}, simulator fidelity~\citep{a2optimizer2026}, or invasive engine forks~\citep{rsinfer2026,usmith2026}, we design and evaluate \textbf{EvoDeploy} under pre-registered Kill Criteria and a locked full-stack resource parity contract.
 
 \paragraph{Why structured two-stage co-evolution beats parity-locked OpenEvolve without RL or handcrafted simulators.}
-Our controlled hardware experiments expose a fundamental complementarity: deterministic physical steering (\emph{Roofline+UCB1} over a typed action schema) anchors a reliable, zero-SLM-cost feasible floor that never collapses across seeds, whereas open whitelisted code synthesis inside protected middleware blocks discovers breakthrough stateful algorithms—such as remaining-turn KV growth-reserve accounting—that fixed discrete menus cannot express.
-EvoDeploy unifies both regimes in a two-stage training-free loop: Stage~I (Round~0) executes a deterministic physical warm-start to seed the hardware archive, and Stage~II (Rounds~$1\dots R$) unlocks open algorithmic synthesis backed by contrastive telemetry memory, sub-edit elitism, and a three-stage lossless verification funnel (Fig.~\ref{fig:teaser}).
+Controlled hardware runs show a complementarity between the two regimes.
+Deterministic physical steering (\emph{Roofline+UCB1} over a typed action schema) anchors a reliable, zero-SLM-cost feasible floor that never collapses across seeds, whereas open whitelisted code synthesis inside protected middleware blocks discovers stateful algorithms (such as remaining-turn KV growth-reserve accounting) that fixed discrete menus cannot express.
+EvoDeploy unifies both regimes in a two-stage training-free loop: Stage~I (Round~0) executes a deterministic physical warm-start to seed the hardware archive, and Stage~II (Rounds~$1\dots R$) unlocks open algorithmic synthesis backed by contrastive telemetry memory, sub-edit elitism, and a staged lossless verification funnel (Figure~\ref{fig:teaser}).
 
 Our work makes three bounded, hardware-verified contributions:
 \begin{itemize}[leftmargin=*, itemsep=1.5pt, topsep=2pt, parsep=0pt]
   \item \textbf{Empirical Failure Diagnosis.} On real $2\times\text{A100-80GB}$ GPUs, we isolate four concrete failure modes of naive deployment loops: local $\mathcal{S}_1$ saturation ($0.8\%$ E2E spread), strict greedy drift above $8192$ batched tokens, free-chat $4\text{B}$ hallucination and uncalibrated hard-critique cost blowup ($3.36\times$), and $2/3$-seed collapse of unsteered open evolution.
-  \item \textbf{EvoDeploy Architecture.} We design a training-free, zero-invasion co-evolution harness uniting $\mathcal{S}_1 \times \mathcal{S}_2$ whitelisted code blocks, grammar-constrained typed actions, two-stage physical-to-open steering, non-parametric contrastive memory with sub-edit recombination, and a three-stage lossless funnel under full-stack GPU+API cost accounting.
-  \item \textbf{Cross-Stack Lossless Generalization.} Across three paired holdout seeds, five-arm causal ablations, five cross-axis transfer cells spanning vLLM and SGLang, dense $8\text{B}$ and $67\text{GB}$ sparse MoE models, Codex and AGY executors, plus external CUDA and S1 benchmarks, EvoDeploy achieves $10.5\times\text{--}24.6\times$ economic goodput gains and $+42.7\%$ bit-exact LMCache throughput with $100\%$ audited compliance.
+  \item \textbf{EvoDeploy Architecture.} We design a training-free, zero-invasion co-evolution harness uniting $\mathcal{S}_1 \times \mathcal{S}_2$ whitelisted code blocks, grammar-constrained typed actions, two-stage physical-to-open steering, non-parametric contrastive memory with sub-edit recombination, and a staged lossless funnel under full-stack GPU+API cost accounting.
+  \item \textbf{Cross-Stack Lossless Generalization.} Across three paired holdout seeds, five-arm causal ablations, six cross-axis transfer cells spanning vLLM and SGLang, dense $8\text{B}$ and $67\text{GB}$ sparse MoE models, Codex and AGY executors, plus external CUDA and $\mathcal{S}_1$ suites, EvoDeploy achieves $10.5\times\text{--}24.6\times$ economic goodput gains and $+42.7\%$ bit-exact LMCache throughput at $100\%$ compliance.
 \end{itemize}
 
 % =====================================================================
@@ -84,10 +74,10 @@ Our work makes three bounded, hardware-verified contributions:
 
 \subsection{Joint Lossless Deployment Optimization}
 Consider a frozen foundation model $M$, an unmodified upstream serving engine $E$ (vLLM or SGLang) running on a fixed hardware topology $H$ ($2\times\text{A100-80GB}$), and an offered-load trace $W$ specifying request arrival timestamps $t_{\mathrm{arrive}}$, multi-turn session dependencies, agentic tool-wait pauses, and sequence length distributions.
-We search for a joint deployment configuration $x = (x_{\mathcal{S}_1}, x_{\mathcal{S}_2}) \in \mathcal{S}_1 \times \mathcal{S}_2$, where $x_{\mathcal{S}_1}$ specifies upstream engine flags within an allowlist and $x_{\mathcal{S}_2}$ specifies a source patch strictly confined inside whitelisted middleware anchors (e.g., admission control, KV-budget scheduling, or standalone CUDA transfer kernels).
+We search for a joint deployment configuration $x = (x_{\mathcal{S}_1}, x_{\mathcal{S}_2}) \in \mathcal{S}_1 \times \mathcal{S}_2$, where $x_{\mathcal{S}_1}$ specifies upstream engine flags within an allowlist and $x_{\mathcal{S}_2}$ specifies a source patch strictly confined inside whitelisted middleware anchors (admission control, KV-budget scheduling, or standalone CUDA transfer kernels).
 
 \paragraph{Steady-state scoring vs.\ full-drain lossless admission.}
-To avoid constant-throughput arrival artifacts, every candidate $x$ executes trace $W$ to complete full-drain termination, while primary throughput is evaluated over a fixed steady-state scoring window $[t_{\mathrm{warm}}, t_{\mathrm{arr\_end}}]$~\cite{serverbench2026}.
+To avoid constant-throughput arrival artifacts, every candidate $x$ executes trace $W$ to complete full-drain termination, while primary throughput is evaluated over a fixed steady-state scoring window $[t_{\mathrm{warm}}, t_{\mathrm{arr\_end}}]$~\citep{serverbench2026}.
 Each feasible candidate maps to a three-dimensional objective vector:
 \begin{equation}
   \mathbf{f}(x; W) = \bigl(G_{\mathrm{SLA}}(x),\; -L_{p99}(x),\; -V_{\max}(x)\bigr),
@@ -96,13 +86,13 @@ Each feasible candidate maps to a three-dimensional objective vector:
 measuring (i)~SLA-compliant goodput $G_{\mathrm{SLA}}$ (completed tokens/s or economic goodput $\$/\$$ meeting per-workload TTFT/TPOT deadlines), (ii)~queueing-inclusive tail latency $L_{p99}$ measured from $t_{\mathrm{arrive}}$ (E2E $p_{99}$ or gateway TTFT $p_{90}$), and (iii)~synchronized NVML peak VRAM $V_{\max}$ (or gateway cost-efficiency slice when backend VRAM is held fixed).
 
 \paragraph{Trace-level greedy lossless contract within invariant envelope $\mathcal{E}$.}
-Rather than claiming universal mathematical equivalence across arbitrary inputs or stochastic sampling, we enforce a precise trace-level lossless contract $\mathcal{G}_{\mathrm{strict}}(x; W, \mathcal{E}) = 1$ within each engine's declared deterministic invariant envelope $\mathcal{E}$ (frozen weights, tokenizer, chat template, greedy $T=0$ decoding, and batch-invariance flags).
-For transparent middleware gateways, $\mathcal{G}_{\mathrm{strict}} = 1$ verifies $100\%$ one-to-one request/response forwarding parity, zero prompt or output truncation, and zero dropped or errored requests across full drain; for S1 engine configurations and CUDA kernels, it verifies zero token mismatches against the frozen reference and bit-exact KV checksum equality.
-Any candidate violating $\mathcal{G}_{\mathrm{strict}} = 1$ or falling outside a pre-registered nadir reference point $\mathbf{r}_{\mathrm{ref}}$ contributes zero hypervolume ($\operatorname{HV}_3 = 0$)~\cite{zitzler1999multiobjective}.
+We enforce a trace-level lossless contract $\mathcal{G}_{\mathrm{strict}}(x; W, \mathcal{E}) = 1$ within each engine's declared deterministic invariant envelope $\mathcal{E}$ (frozen weights, tokenizer, chat template, greedy $T=0$ decoding, and batch-invariance flags), rather than claiming universal mathematical equivalence across arbitrary unseen inputs or stochastic sampling.
+For transparent middleware gateways, $\mathcal{G}_{\mathrm{strict}} = 1$ verifies $100\%$ one-to-one request/response forwarding parity, zero prompt or output truncation, and zero dropped or errored requests across full drain; for $\mathcal{S}_1$ engine configurations and CUDA kernels, it verifies zero token mismatches against the frozen reference and bit-exact KV checksum equality.
+Any candidate violating $\mathcal{G}_{\mathrm{strict}} = 1$ or falling outside a pre-registered nadir reference point $\mathbf{r}_{\mathrm{ref}}$ contributes zero hypervolume ($\operatorname{HV}_3 = 0$)~\citep{zitzler1999multiobjective}.
 
 \subsection{Empirical Failure Modes of Naive Loops}
 \label{sec:failures}
-Controlled pilot diagnostics on our $2\times\text{A100-80GB}$ testbed establish three structural obstacles that motivate EvoDeploy's design (Fig.~\ref{fig:teaser}b).
+Controlled pilot diagnostics on our $2\times\text{A100-80GB}$ testbed establish three structural obstacles that motivate EvoDeploy's design (Figure~\ref{fig:teaser}b).
 
 \paragraph{Failure 1: Local $\mathcal{S}_1$ saturation and strict numerical boundaries.}
 On multi-turn agent-tool serving (vLLM~0.30.0, Qwen3-8B), a six-configuration neighborhood sweep over engine batch and concurrency flags spans only $0.8\%$ in E2E $p_{99}$ latency, while exceeding $8192$ batched tokens triggers non-deterministic floating-point drift that breaks greedy bitwise parity.
@@ -112,31 +102,31 @@ Testing genuine $\mathcal{S}_1\text{--}\mathcal{S}_2$ coupling further requires 
 
 \paragraph{Failure 2: Why unconstrained chat-mode SLMs and uncalibrated critics fail.}
 Pairing a frozen zero-shot $4\text{B}$ SLM (Qwen3.5-4B) in free-form JSON chat mode with Codex on $\mathcal{S}_1$ tuning caused the SLM to hallucinate non-existent flags and misguide concurrency downward to eight sequences, stalling reward at $+0.0125$ vs.\ $+0.3564$ for Codex alone ($250.9\text{s}$ vs.\ $205.6\text{s}$ GPU time).
-Binding the same frozen $4\text{B}$ model to a dynamically generated finite grammar (\emph{guided\_json}) immediately eliminated schema hallucinations and recovered $+0.3576$ reward ($-80.5\%$ TTFT $p_{99}$, $-38.2\%$ E2E $p_{99}$ in $74.6\text{s}$).
+Binding the same frozen $4\text{B}$ model to a dynamically generated finite grammar (\emph{guided\_json}) eliminated schema hallucinations and recovered $+0.3576$ reward ($-80.5\%$ TTFT $p_{99}$, $-38.2\%$ E2E $p_{99}$ in $74.6\text{s}$).
 However, when deployed as a hard pre-verification critic on $\mathcal{S}_2$ gateway code synthesis, the uncalibrated zero-shot $4\text{B}$ critic falsely demanded revisions in $3/4$ rounds on valid improving patches, triggering $7$ frontier executor calls and inflating full-stack search cost by $3.36\times$ ($\$1.396$ vs.\ $\$0.416$, Section~\ref{sec:ablations}).
 
 \paragraph{Failure 3: Restart waste and multi-seed collapse in unsteered open evolution.}
-Even when equipped with identical code anchors, static gates, and smoke verification, pure unsteered open evolution (\emph{OpenEvolve-Matched}) exhibits severe trajectory variance on short practical budgets: across three independent holdout seeds, it reaches $0.2700$ HV on one seed yet collapses to $0.1416$ and $0.1216$ on the other two ($2/3$ collapse rate) because early unguided mutations drift into suboptimal queue-starvation regimes before establishing a viable KV-protection floor.
+Even when equipped with identical code anchors, static gates, and smoke verification, pure unsteered open evolution (\emph{OpenEvolve-Matched}) exhibits high trajectory variance on short practical budgets: across three independent holdout seeds, it reaches $0.2700$ HV on one seed yet collapses to $0.1416$ and $0.1216$ on the other two ($2/3$ collapse rate) because early unguided mutations drift into queue-starvation regimes before establishing a viable KV-protection floor.
 
 % =====================================================================
 \section{EvoDeploy Architecture}
 \label{sec:method}
 
-EvoDeploy resolves these failure modes through four causally decoupled modules arranged in a recurring two-stage co-evolution loop (Fig.~\ref{fig:overview}).
-To preserve clarity, we present the modeling principles and core falsifiable equations below, and defer implementation constants and schema templates to Appendix~\ref{app:impl}.
+EvoDeploy addresses these failure modes through four causally decoupled modules arranged in a recurring two-stage co-evolution loop (Figure~\ref{fig:overview}).
+We present the modeling principles and core falsifiable equations below, and defer implementation constants and schema templates to Appendix~\ref{app:impl}.
 
-\begin{figure*}[t]
+\begin{figure}[t]
   \centering
   \includegraphics[width=0.96\textwidth]{figures/fig2_overview.pdf}
-  \vspace{-1.0em}
+  \vspace{-0.6em}
   \caption{EvoDeploy end-to-end architecture. The top rail fixes the replay timeline ($t_{\mathrm{arrive}}$ queueing, steady-state $[t_{\mathrm{warm}}, t_{\mathrm{arr\_end}}]$ SLA goodput scoring, and full-drain $\mathcal{G}_{\mathrm{strict}}=1$) alongside the $2\times\text{A100-80GB}$ resource parity rail (billed GPU0, exclusive GPU1, dual caps $T_{\max}, B_{\max}$). Stage~I (Round~0) executes deterministic Roofline+UCB1 warm-starting to anchor a safe feasible floor; Stage~II (Rounds~$1\dots R$) runs recurring joint $\mathcal{S}_1 \times \mathcal{S}_2$ steering, pluggable frontier code synthesis, preflight StaticGate and three-stage lossless verification, and non-parametric hardware memory with HERO sub-edit recombination.}
   \label{fig:overview}
-  \vspace{-0.8em}
-\end{figure*}
+  \vspace{-0.4em}
+\end{figure}
 
 \subsection{Unified \texorpdfstring{$\mathcal{S}_1 \times \mathcal{S}_2$}{S1 x S2} Manifold and Gate}
 Every optimization target exposes two explicit, machine-checked boundaries: an allowlist $\mathcal{A}_{\mathcal{S}_1}$ of legal engine knobs and one or more delimited source regions (\emph{EVOLVE-BLOCK} start/end markers) within whitelisted middleware files.
-Before any process or GPU launches, StaticGate validates three deterministic invariants in $<20\text{ms}$: (i)~line-level diff containment ensuring zero edits outside whitelisted block markers, (ii)~Python AST / CUDA syntax checks blocking non-transparent mutations (e.g., payload alteration or unsafe system calls), and (iii)~a physical Roofline VRAM and batch-invariance guard ensuring projected working-set memory fits within $H$ and obeys $\mathcal{E}$.
+Before any process or GPU launches, StaticGate validates three deterministic invariants in $<20\text{ms}$: (i)~line-level diff containment ensuring zero edits outside whitelisted block markers, (ii)~Python AST / CUDA syntax checks blocking non-transparent mutations (payload alteration or unsafe system calls), and (iii)~a physical Roofline VRAM and batch-invariance guard ensuring projected working-set memory fits within $H$ and obeys $\mathcal{E}$.
 Rejected candidates log structured violation reasons directly into hardware memory without consuming GPU seconds.
 
 \subsection{Two-Stage Hybrid Steering and Typed Action DSL}
@@ -156,65 +146,63 @@ In \textbf{Stage~I ($r=0$)}, a zero-SLM deterministic controller inspects baseli
   a^* = \arg\max_{a \in \mathcal{A}_{\mathrm{typed}}} \left(\bar{R}(a) + c\sqrt{\frac{\ln(N + 1)}{n_a + 1}}\right),
   \label{eq:ucb1}
 \end{equation}
-mapping physical bottlenecks directly to safe middleware deltas (e.g., decoupling admitted active sessions $K_{\mathrm{prog}}$ from in-flight requests $K_{\mathrm{inf}}$ under KV thrashing).
+mapping physical bottlenecks directly to safe middleware deltas (such as decoupling admitted active sessions $K_{\mathrm{prog}}$ from in-flight requests $K_{\mathrm{inf}}$ under KV thrashing).
 This guarantees a high-hypervolume feasible anchor on Round~0 at zero local-SLM cost.
 
 In \textbf{Stage~II ($r \ge 1$)}, EvoDeploy releases fixed menu constraints and hands the anchored parent policy, structured telemetry deltas, and unexplored Pareto-axis gaps to a pluggable frontier coding executor (Codex or AGY), enabling free-form stateful algorithm synthesis inside the whitelisted block.
-When an optional local $4\text{B}/9\text{B}$ SLM controller is enabled for ablation, its outputs are strictly constrained via finite-state JSON grammar decoding (\emph{guided\_json}) dynamically bound to $\mathcal{A}_{\mathcal{S}_1}$ and the active file whitelist~\cite{willard2023outlines}.
+When an optional local $4\text{B}/9\text{B}$ SLM controller is enabled for ablation, its outputs are constrained via finite-state JSON grammar decoding (\emph{guided\_json}) dynamically bound to $\mathcal{A}_{\mathcal{S}_1}$ and the active file whitelist~\citep{willard2023outlines}.
 
 \subsection{Hardware Memory and Sub-Edit Archive}
-After each round, EvoDeploy distills verified telemetry and rejection traces into a cold-start non-parametric memory store $\mathcal{M}_r$ containing (i)~contrastive win/loss lessons linking AST parameter profiles to observed Prometheus and NVML deltas, (ii)~a Pareto-axis gap detector highlighting under-explored objective dimensions (e.g., tail TTFT vs.\ VRAM headroom), and (iii)~canonical hash deduplication to prevent redundant hardware evaluations.
+After each round, EvoDeploy distills verified telemetry and rejection traces into a cold-start non-parametric memory store $\mathcal{M}_r$ containing (i)~contrastive win/loss lessons linking AST parameter profiles to observed Prometheus and NVML deltas, (ii)~a Pareto-axis gap detector highlighting under-explored objective dimensions (tail TTFT vs.\ VRAM headroom), and (iii)~canonical hash deduplication to prevent redundant hardware evaluations.
 A multi-island archive preserves non-dominated elites, protects the \emph{Absolute Best} lossless candidate against subsequent regressions, and supports attribute-level \emph{HERO} sub-edit recombination across islands so a single poor sub-edit does not discard orthogonal gains in another function.
 
 \subsection{Staged Lossless Verification Funnel}
-Each candidate $(x_{\mathcal{S}_1}, x_{\mathcal{S}_2})$ traverses a strict progressive funnel designed to eliminate wasted GPU restarts:
+Each candidate $(x_{\mathcal{S}_1}, x_{\mathcal{S}_2})$ traverses a progressive funnel designed to eliminate wasted GPU restarts:
 \begin{enumerate}[leftmargin=*, itemsep=1.5pt, topsep=2pt, parsep=0pt]
   \item \textbf{Preflight (StaticGate, $0$ GPU-s):} Enforces block-boundary containment, AST transparency, and Roofline VRAM/batch invariants.
-  \item \textbf{Stage~1 (Optional 0-GPU Critique):} Memory-grounded pre-screen with shadow-audited false-reject monitoring. Guided by our pre-registered Kill Criterion~2 (Section~\ref{sec:ablations}), uncalibrated zero-shot hard critique is disabled by default in training-free EvoDeploy-Hybrid and reserved for calibrated post-trained critics.
+  \item \textbf{Stage~1 (Optional 0-GPU Critique):} Memory-grounded pre-screen with shadow-audited false-reject monitoring. Guided by pre-registered Kill Criterion~2 (Section~\ref{sec:ablations}), uncalibrated zero-shot hard critique is disabled by default in training-free EvoDeploy-Hybrid and reserved for calibrated post-trained critics.
   \item \textbf{Stage~2 ($25\text{s}$ Isolated Worktree Smoke):} Applies the patch inside an ephemeral git worktree and runs a fast $12\times 3$ multi-turn concurrency smoke test to catch deadlocks, serialization bugs, or transparency breaks before touching GPU1.
-  \item \textbf{Stage~3 (Exclusive GPU1 Full-Drain Replay):} Executes trace $W$ on exclusive GPU1 ($c=1$) using a fresh disjoint arrival seed per candidate, verifies $\mathcal{G}_{\mathrm{strict}}(x; W, \mathcal{E}) = 1$, and updates the normalized 3D Pareto hypervolume $\operatorname{HV}_3(\mathcal{P})$ and pairwise frontier coverage $\operatorname{C}(A, B) = |\{b \in B : \exists a \in A,\; a \succeq b\}| / |B|$~\cite{zitzler1999multiobjective}.
+  \item \textbf{Stage~3 (Exclusive GPU1 Full-Drain Replay):} Executes trace $W$ on exclusive GPU1 ($c=1$) using a fresh disjoint arrival seed per candidate, verifies $\mathcal{G}_{\mathrm{strict}}(x; W, \mathcal{E}) = 1$, and updates the normalized 3D Pareto hypervolume $\operatorname{HV}_3(\mathcal{P})$ and pairwise frontier coverage $\operatorname{C}(A, B) = |\{b \in B : \exists a \in A,\; a \succeq b\}| / |B|$~\citep{zitzler1999multiobjective}.
 \end{enumerate}
 
 % =====================================================================
 \section{Evaluation Protocol and Resource Parity}
 \label{sec:setup}
 
-To prevent unfair cost hiding or simulator artifacts, every experiment runs on real hardware under a locked Resource Parity Contract (Table~\ref{tab:setup}).
+To prevent hidden GPU costs or simulator artifacts, every experiment runs on real hardware under a locked Resource Parity Contract (Table~\ref{tab:setup}).
 
-\begin{table*}[t]
+\begin{table}[t]
 \centering
-\footnotesize
+\scriptsize
 \setlength{\tabcolsep}{3.0pt}
 \caption{Hardware benchmarks, evaluated stacks, lossless invariant envelopes $\mathcal{E}$, and locked resource parity contract.}
 \label{tab:setup}
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllll@{}}
+\begin{tabularx}{\textwidth}{@{}ll>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
 \toprule
 \multicolumn{2}{l}{\textbf{Benchmark \& Layer}} & \multicolumn{2}{l}{\textbf{Target Stack \& Offered Load}} & \textbf{Verification Contract} \\
 \cmidrule(lr){1-2}\cmidrule(lr){3-4}\cmidrule(lr){5-5}
-\textbf{Suite / Track} & \textbf{Layer} & \textbf{Models \& Engines} & \textbf{Trace $W$} & \textbf{Strict Lossless Gate $\mathcal{G}_{\mathrm{strict}}$} \\
+\textbf{Suite / Track} & \textbf{Layer} & \textbf{Models \& Engines} & \textbf{Trace $W$} & \textbf{Strict Gate $\mathcal{G}_{\mathrm{strict}}$} \\
 \midrule
-Agent Gateway (Primary/Holdout) & $\mathcal{S}_2$ code & Qwen3-8B, Llama-3.1-8B, & $48\times 4$ multi-turn coding & 100\% 1-to-1 transparent audit, \\
-\quad (Infrathon + ServerBench~\cite{infrathon2026,serverbench2026}) & (proxy) & Qwen3.6-35B MoE; & ($1.4\text{--}3.0\text{K}$, $0.35\text{--}0.95\text{s}$ & zero truncation, $0\%$ drop, \\
- &  & vLLM~0.30, SGLang~0.5.9 & tool wait), disjoint seeds & EVOLVE-BLOCK AST guard \\
+Agent Gateway & $\mathcal{S}_2$ proxy & Qwen3-8B, Llama-3.1-8B, 35B MoE; vLLM~0.30, SGLang~0.5.9 & $48\times 4$ coding ($1.4\text{--}3\text{K}$, tool wait), disjoint seeds & 100\% 1-to-1 audit, 0\% drop, AST guard \\
 \addlinespace[1.5pt]
-Agent-Tool Scheduler & $\mathcal{S}_1 / \mathcal{S}_2$ & Qwen3-8B; vLLM~0.30 & Multi-turn tool trace & $T=0$ greedy exact, $\text{batch}\le 8192$ \\
-LMCache KV Transfer~\cite{infrathon2026} & $\mathcal{S}_2$ CUDA & A100-80GB, CUDA 12.8 & 155 cases $\times$ 3 trials & Bit-exact ($0$ tol), 25 edge tests \\
-InferenceBench C \& D~\cite{inferencebench2026} & $\mathcal{S}_1$ recipe & Qwen3-8B; vLLM~0.30 & Burst/Pois/Const, 4K/2K & Official eval, $T=0$ parity \\
-LMSysDojo \#4696 \& 24K Ctx & $\mathcal{S}_2 / \mathcal{S}_1$ & Qwen3-8B; vLLM~0.30 & 32K hash; 24K dual read & Exact hash; 100\% QA (30/30) \\
+Agent-Tool Sched. & $\mathcal{S}_1/\mathcal{S}_2$ & Qwen3-8B; vLLM~0.30 & Multi-turn tool trace & $T=0$ exact, $\text{batch}\le 8192$ \\
+LMCache KV~\citep{infrathon2026} & $\mathcal{S}_2$ CUDA & A100-80GB, CUDA 12.8 & 155 cases $\times$ 3 trials & Bit-exact ($0$ tol), 25 edges \\
+InferenceBench~\citep{inferencebench2026} & $\mathcal{S}_1$ recipe & Qwen3-8B; vLLM~0.30 & Burst/Pois/Const, 4K/2K & Official eval, $T=0$ parity \\
+LMSysDojo \& 24K & $\mathcal{S}_2/\mathcal{S}_1$ & Qwen3-8B; vLLM~0.30 & 32K hash; 24K dual read & Exact hash; 100\% QA \\
 \bottomrule
-\end{tabular*}
-\vspace{-0.8em}
-\end{table*}
+\end{tabularx}
+\vspace{-0.4em}
+\end{table}
 
 \paragraph{Full-stack cost accounting (Total GPU-s + API \$).}
-All arms execute on the same $2\times\text{NVIDIA A100-SXM4-80GB}$ server with exclusive GPU1 evaluation concurrency ($c=1$).
-Crucially, local SLM inference is \emph{never} treated as free: any arm deploying GPU0 for a local $4\text{B}$ SLM is billed for GPU0 across the entire run wall-clock at a published cloud A100 rate ($\$1.64/\text{hr}$), added directly to GPU1 verification seconds and exact frontier executor API token spend.
-All retries, worktree builds, and cold starts are billed; hardware memory starts strictly cold per run; and all baselines share symmetric access to EVOLVE-BLOCK anchors, StaticGate, smoke testing, and Prometheus/NVML telemetry.
+All arms execute on the same two NVIDIA A100-SXM4-80GB GPUs with exclusive GPU1 evaluation concurrency ($c=1$).
+Local SLM inference is billed rather than treated as free: any arm deploying GPU0 for a local $4\text{B}$ SLM is billed for GPU0 across the entire run wall-clock at a published cloud A100 rate ($\$1.64/\text{hr}$), added directly to GPU1 verification seconds and exact frontier executor API token spend.
+All retries, worktree builds, and cold starts are billed; hardware memory starts cold per run; and all baselines share symmetric access to EVOLVE-BLOCK anchors, StaticGate, smoke testing, and Prometheus and NVML telemetry.
 
 \paragraph{Baselines and statistical protocol.}
-We benchmark \textbf{EvoDeploy-Hybrid} against four parity-locked controls: (i)~direct unmodified engine passthrough (\emph{Direct Baseline}); (ii)~deterministic \textbf{Roofline+UCB1} sharing the identical typed DSL, anchors, StaticGate, and smoke verifier with zero SLM; (iii)~\textbf{OpenEvolve-Matched}, a parity-locked deployment-aware OpenEvolve baseline sharing the exact same frontier coding executor, candidate budget, anchors, StaticGate, and smoke verifier; and (iv)~local zero-shot $4\text{B}$ SLM ablations with and without hard critique (\emph{Zero-Shot 4B No-Critique} and \emph{Zero-Shot 4B +Critique}).
-All 3D hypervolumes use frozen pre-registered scaling (gateway: valid steps/min $\in [200, 700]$, economic goodput $\in [0.05, 5.50]$, TTFT $p_{90} \in [100, 20000]\text{ms}$).
-For three-seed holdout evaluation (disjoint seeds $6026, 7026, 8026$), we report per-seed outcomes, medians, min--max ranges, and contiguous time-block bootstrap $95\%$ confidence intervals; cross-axis transfer cells are framed explicitly as descriptive frozen-harness transfer evidence with zero prompt or threshold edits across stacks.
+We benchmark \textbf{EvoDeploy-Hybrid} against four parity-locked controls: (i)~direct unmodified engine passthrough (\emph{Direct Baseline}); (ii)~deterministic \textbf{Roofline+UCB1} sharing identical typed DSL, anchors, StaticGate, and smoke checks with zero SLM; (iii)~\textbf{OpenEvolve-Matched}, a deployment-aware OpenEvolve baseline sharing the exact same frontier coding executor, candidate budget, anchors, StaticGate, and smoke verifier; and (iv)~local zero-shot $4\text{B}$ SLM ablations with and without hard critique (\emph{Zero-Shot 4B No-Critique} and \emph{Zero-Shot 4B +Critique}).
+All 3D hypervolumes use frozen pre-registered scaling (valid steps/min in $[200, 700]$, economic goodput in $[0.05, 5.50]$, and TTFT $p_{90}$ in $[100, 20000]\text{ms}$).
+For three-seed holdout evaluation (disjoint seeds $6026, 7026, 8026$), we report per-seed outcomes, medians, min--max ranges, and contiguous time-block bootstrap $95\%$ confidence intervals; cross-axis transfer cells are framed as descriptive frozen-harness transfer evidence with zero prompt or threshold edits across stacks.
 
 % =====================================================================
 \section{Main Experimental Results}
@@ -223,169 +211,167 @@ For three-seed holdout evaluation (disjoint seeds $6026, 7026, 8026$), we report
 \subsection{Paired Three-Seed Holdout and Cross-Engine Dominance}
 Table~\ref{tab:main} and Figure~\ref{fig:main_results}a--b report our primary parity-locked comparison on both vLLM~0.30.0 (three paired holdout seeds, $27/27$ strict audit passes) and SGLang~0.5.9 RadixAttention ($9/9$ strict audit passes).
 
-\begin{table*}[t]
+\begin{table}[t]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{2.4pt}
-\caption{Main parity-locked results on $2\times\text{A100-80GB}$ under full-stack cost accounting (GPU0 + GPU1 + API \$). Bold denotes the best value per group; all $36/36$ evaluated candidates satisfy 100\% 1-to-1 lossless audit ($\mathcal{G}_{\mathrm{strict}}=1$).}
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
+\caption{Main parity-locked results on $2\times\text{A100-80GB}$ under full-stack cost accounting (GPU0 + GPU1 + API \$). Bold marks the best value per group; all $36/36$ evaluated candidates satisfy 100\% 1-to-1 lossless audit ($\mathcal{G}_{\mathrm{strict}}=1$).}
 \label{tab:main}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llccccccr@{}}
 \toprule
 \multicolumn{2}{l}{\textbf{Setup}} & \multicolumn{2}{c}{\textbf{3D Pareto Quality}} & \multicolumn{3}{c}{\textbf{Operating Metrics}} & \multicolumn{2}{c}{\textbf{Full-Stack Cost}} \\
 \cmidrule(lr){1-2}\cmidrule(lr){3-4}\cmidrule(lr){5-7}\cmidrule(lr){8-9}
-\textbf{Engine / Split} & \textbf{Method} & \textbf{HV Med [Range]} & \textbf{95\% CI} & \textbf{Steps/m} & \textbf{\$/\$ (vs.\ Base)} & \textbf{TTFT $p_{90}$} & \textbf{Wall (s)} & \textbf{USD} \\
+\textbf{Engine / Split} & \textbf{Method} & \textbf{HV Med [Range]} & \textbf{95\% CI} & \textbf{Steps/m} & \textbf{\$/\$ (Gain)} & \textbf{TTFT $p_{90}$} & \textbf{Wall (s)} & \textbf{USD} \\
 \midrule
 \multirow{4}{*}{\shortstack[l]{vLLM 0.30.0\\3-Seed Holdout\\(6026/7026/8026)}}
- & Direct Baseline & $0.0037$ & --- & $312.74$ & $\$0.1688$ ($1.0\times$) & $\mathbf{5114.6}$ & --- & --- \\
- & OpenEvolve-Matched & $0.1416$ $[.122\text{--}.270]$ & $[.178,.227]$ & $479.03$ & $\$3.1288$ ($18.5\times$) & $9210.1$ & $444.2$ & $\$0.4283$ \\
- & Roofline+UCB1 & $0.2045$ $[.200\text{--}.216]$ & $[.202,.211]$ & $\mathbf{495.68}$ & $\$3.6628$ ($21.7\times$) & $9635.5$ & $\mathbf{251.9}$ & $\mathbf{\$0.3135}$ \\
- & \textbf{EvoDeploy-Hybrid} & $\mathbf{0.2100}$ $[.200\text{--}.221]$ & $[.203,.214]$ & $484.11$ & $\mathbf{\$3.6768}$ ($\mathbf{21.8\times}$) & $9554.7$ & $403.1$ & $\$0.3843$ \\
+ & Direct Baseline & $.0037$ & --- & $312.7$ & $\$0.17$ ($1.0\times$) & $\mathbf{5114.6}$ & --- & --- \\
+ & OpenEvolve-Matched & $.1416$ $[.122\text{--}.270]$ & $[.178,.227]$ & $479.0$ & $\$3.13$ ($18.5\times$) & $9210.1$ & $444.2$ & $\$0.428$ \\
+ & Roofline+UCB1 & $.2045$ $[.200\text{--}.216]$ & $[.202,.211]$ & $\mathbf{495.7}$ & $\$3.66$ ($21.7\times$) & $9635.5$ & $\mathbf{251.9}$ & $\mathbf{\$0.314}$ \\
+ & \textbf{EvoDeploy-Hybrid} & $\mathbf{.2100}$ $[.200\text{--}.221]$ & $[.203,.214]$ & $484.1$ & $\mathbf{\$3.68}$ ($\mathbf{21.8\times}$) & $9554.7$ & $403.1$ & $\$0.384$ \\
 \midrule
 \multirow{4}{*}{\shortstack[l]{SGLang 0.5.9\\RadixAttention\\(Seed 9026)}}
- & Direct Baseline & $0.0011$ & --- & $256.99$ & $\$0.1601$ ($1.0\times$) & $10814.0$ & --- & --- \\
- & OpenEvolve-Matched & $0.1769$ ($+.1758$) & --- & $468.02$ & $\$3.5028$ ($21.9\times$) & $9857.8$ & $409.0$ & $\$0.4138$ \\
- & Roofline+UCB1 & $0.1745$ ($+.1735$) & --- & $434.13$ & $\$3.2593$ ($20.4\times$) & $9909.9$ & $\mathbf{266.0}$ & $\mathbf{\$0.3169}$ \\
- & \textbf{EvoDeploy-Hybrid} & $\mathbf{0.2001}$ ($\mathbf{+.1990}$) & --- & $\mathbf{482.43}$ & $\mathbf{\$3.5617}$ ($\mathbf{22.2\times}$) & $\mathbf{9463.7}$ & $441.2$ & $\$0.4082$ \\
+ & Direct Baseline & $.0011$ & --- & $257.0$ & $\$0.16$ ($1.0\times$) & $10814.0$ & --- & --- \\
+ & OpenEvolve-Matched & $.1769$ ($+.1758$) & --- & $468.0$ & $\$3.50$ ($21.9\times$) & $9857.8$ & $409.0$ & $\$0.414$ \\
+ & Roofline+UCB1 & $.1745$ ($+.1735$) & --- & $434.1$ & $\$3.26$ ($20.4\times$) & $9909.9$ & $\mathbf{266.0}$ & $\mathbf{\$0.317}$ \\
+ & \textbf{EvoDeploy-Hybrid} & $\mathbf{.2001}$ ($\mathbf{+.1990}$) & --- & $\mathbf{482.4}$ & $\mathbf{\$3.56}$ ($\mathbf{22.2\times}$) & $\mathbf{9463.7}$ & $441.2$ & $\$0.408$ \\
 \bottomrule
 \end{tabular*}
-\vspace{-0.8em}
-\end{table*}
+\vspace{-0.4em}
+\end{table}
 
-\begin{figure*}[t]
+\begin{figure}[t]
   \centering
   \includegraphics[width=0.96\textwidth]{figures/fig3_main_results.pdf}
-  \vspace{-1.0em}
-  \caption{Real $2\times\text{A100-80GB}$ main experimental results. (a)~Paired three-seed holdout on vLLM~0.30: EvoDeploy-Hybrid beats Roofline+UCB1 on $3/3$ seeds and raises median HV by $+48.3\%$ over OpenEvolve-Matched by eliminating $2/3$ seed collapse. (b)~Full-stack cost vs.\ 3D HV showing uncalibrated 4B Critique cost blowup ($+115\%$ vs.\ No-Critique, $3.36\times$ vs.\ Roofline) and EvoDeploy-Hybrid's strict dominance on SGLang ($\operatorname{C}=1.000$). (c)~Zero-edit cross-axis transfer delivering $10.5\times\text{--}24.6\times$ economic goodput multipliers across executors, engines, and dense/MoE architectures.}
+  \vspace{-0.6em}
+  \caption{Real $2\times\text{A100-80GB}$ main experimental results. (a)~Paired three-seed holdout on vLLM~0.30: EvoDeploy-Hybrid beats Roofline+UCB1 on $3/3$ seeds and raises median HV by $+48.3\%$ over OpenEvolve-Matched by eliminating $2/3$ seed collapse. (b)~Full-stack cost vs.\ 3D HV showing uncalibrated 4B Critique cost blowup ($+115\%$ vs.\ No-Critique, $3.36\times$ vs.\ Roofline) and EvoDeploy-Hybrid's strict dominance on SGLang ($\operatorname{C}=1.000$). (c)~Zero-edit cross-axis transfer delivering $10.5\times\text{--}24.6\times$ economic goodput multipliers across all six live cells.}
   \label{fig:main_results}
-  \vspace{-0.8em}
-\end{figure*}
+  \vspace{-0.4em}
+\end{figure}
 
 On vLLM holdout, \textbf{EvoDeploy-Hybrid} achieves the highest median 3D HV ($0.2100$, range $[0.2001, 0.2209]$) and highest median economic goodput ($\$3.6768/\$$, $21.8\times$ over direct serving), beating \textbf{Roofline+UCB1} on \emph{all three paired seeds} ($6026$: $0.2209$ vs.\ $0.2163$; $7026$: $0.2001$ vs.\ $0.1999$; $8026$: $0.2100$ vs.\ $0.2045$).
-By contrast, \textbf{OpenEvolve-Matched} is highly brittle: although it spikes to $0.2700$ on Seed~$7026$, it collapses to $0.1416$ on Seed~$6026$ and $0.1216$ on Seed~$8026$, leaving EvoDeploy-Hybrid ahead by $+48.3\%$ in median HV while spending $10.3\%$ less total cost ($\$0.3843$ vs.\ $\$0.4283$).
+By contrast, \textbf{OpenEvolve-Matched} is brittle: although it spikes to $0.2700$ on Seed~$7026$, it collapses to $0.1416$ on Seed~$6026$ and $0.1216$ on Seed~$8026$, leaving EvoDeploy-Hybrid ahead by $+48.3\%$ in median HV while spending $10.3\%$ less total cost ($\$0.3843$ vs.\ $\$0.4283$).
 
 On \textbf{SGLang~0.5.9} (RadixAttention), direct serving still collapses to $0.76\%$ prefix hit rate and $\$0.1601/\$$ under $48$-agent concurrency because eviction outpaces radix-tree reuse.
 With zero edits to prompts or thresholds, EvoDeploy-Hybrid reaches $0.2001$ HV, $482.43\text{ steps/min}$ ($1.88\times$), $\$3.5617/\$$ ($22.2\times$), and lowest TTFT $p_{90}$ ($9463.7\text{ms}$), achieving \emph{strict one-sided Pareto dominance} over both Roofline+UCB1 ($\operatorname{C} = 1.000$ vs.\ $0.000$) and OpenEvolve-Matched ($\operatorname{C} = 1.000$ vs.\ $0.000$) at lower cost than OpenEvolve ($\$0.4082$ vs.\ $\$0.4138$).
 
 \subsection{Cross-Executor, Cross-Architecture, and Cross-Engine Generalization}
 \label{sec:transfer}
-\paragraph{Cross-executor, cross-architecture, and cross-engine generalization.}
 Table~\ref{tab:transfer} summarizes zero-edit transfer across six live hardware cells spanning two frontier coding executors (Codex, AGY), two dense families (Qwen3-8B, Llama-3.1-8B-Instruct), a $67\text{GB}$ hybrid linear/full-attention sparse MoE occupying $75.8\text{ GiB}$ VRAM (Qwen3.6-35B-A3B), and two serving engines (vLLM~0.30.0, SGLang~0.5.9), including the pre-locked combined multi-axis extrapolation cell (\emph{AGY $\times$ Qwen3.6-35B-A3B MoE $\times$ SGLang~0.5.9}).
 
-\begin{table*}[t]
+\begin{table}[t]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{2.8pt}
+\scriptsize
+\renewcommand{\arraystretch}{0.94}
+\setlength{\tabcolsep}{1.5pt}
 \caption{Zero-edit cross-axis transfer matrix on $2\times\text{A100-80GB}$ (zero prompt, threshold, or Roofline edits across cells; 100\% strict 1-to-1 transparent audit compliance across all $46/46$ evaluated candidates). $^\dagger$Under the frozen 8B nadir ($20\text{s}$ TTFT $p_{90}$), 67GB MoE SGLang EvoDeploy-Hybrid sits $0.9\text{--}1.3\text{s}$ above cutoff ($\mathrm{HV}=0$) while cutting TTFT $p_{50}$ by $91.7\%$ and lifting $\$/\$$ by $19.2\times$.}
 \label{tab:transfer}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llcccccrr@{}}
 \toprule
 \multicolumn{2}{l}{\textbf{Transfer Configuration}} & \multicolumn{5}{c}{\textbf{Verified Serving Metrics}} & \multicolumn{2}{c}{\textbf{Efficiency}} \\
 \cmidrule(lr){1-2}\cmidrule(lr){3-7}\cmidrule(lr){8-9}
-\textbf{Transfer Axis (Stack)} & \textbf{Method} & \textbf{Pass} & \textbf{3D HV} & \textbf{Steps/m} & \textbf{Econ.\ (\$/\$)} & \textbf{SLO} & \textbf{Hit} & \textbf{Cost (\$)} \\
+\textbf{Transfer Axis (Stack)} & \textbf{Method} & \textbf{Pass} & \textbf{3D HV} & \textbf{Steps/m} & \textbf{Econ.\ (\$/\$)} & \textbf{SLO} & \textbf{Hit} & \textbf{Cost} \\
 \midrule
 \multirow{3}{*}{\shortstack[l]{Primary (vLLM~0.30)\\Codex $\times$ Qwen3-8B}}
- & Direct Baseline & --- & $0.0037$ & $312.74$ & $\$0.1688$ ($1.0\times$) & $5.7\%$ & $0.7\%$ & --- \\
- & Roofline+UCB1 & $4/4$ & $\mathbf{0.2184}$ & $\mathbf{492.52}$ & $\mathbf{\$3.8467}$ ($\mathbf{22.8\times}$) & $81.8\%$ & $\mathbf{73.2\%}$ & $\mathbf{\$0.4159}$ \\
- & OpenEvolve-Matched & $4/4$ & $0.2130$ & $488.71$ & $\$3.6390$ ($21.6\times$) & $\mathbf{83.3\%}$ & $73.0\%$ & $\$0.5817$ \\
+ & Direct Baseline & --- & $.0037$ & $312.7$ & $\$0.17$ ($1.0\times$) & $5.7\%$ & $0.7\%$ & --- \\
+ & Roofline+UCB1 & $4/4$ & $\mathbf{.2184}$ & $\mathbf{492.5}$ & $\mathbf{\$3.85}$ ($\mathbf{22.8\times}$) & $81.8\%$ & $\mathbf{73.2\%}$ & $\mathbf{\$0.416}$ \\
+ & OpenEvolve-Matched & $4/4$ & $.2130$ & $488.7$ & $\$3.64$ ($21.6\times$) & $\mathbf{83.3\%}$ & $73.0\%$ & $\$0.582$ \\
 \midrule
 \multirow{2}{*}{\shortstack[l]{Cross-Executor (vLLM)\\AGY $\times$ Qwen3-8B}}
- & Roofline+UCB1 & $4/4$ & $0.2233$ & $501.59$ & $\$3.7891$ ($22.4\times$) & $82.8\%$ & $\mathbf{73.1\%}$ & $\mathbf{\$0.5615}$ \\
- & OpenEvolve-Matched & $4/4$ & $\mathbf{0.3694}$ & $\mathbf{587.65}$ & $\mathbf{\$4.1558}$ ($\mathbf{24.6\times}$) & $\mathbf{84.4\%}$ & $\mathbf{73.1\%}$ & $\$1.1971$ \\
+ & Roofline+UCB1 & $4/4$ & $.2233$ & $501.6$ & $\$3.79$ ($22.4\times$) & $82.8\%$ & $\mathbf{73.1\%}$ & $\mathbf{\$0.562}$ \\
+ & OpenEvolve-Matched & $4/4$ & $\mathbf{.3694}$ & $\mathbf{587.7}$ & $\mathbf{\$4.16}$ ($\mathbf{24.6\times}$) & $\mathbf{84.4\%}$ & $\mathbf{73.1\%}$ & $\$1.197$ \\
 \midrule
 \multirow{3}{*}{\shortstack[l]{Cross-Family (vLLM)\\Codex $\times$ Llama-3.1-8B}}
- & Direct Baseline (Live) & --- & $0.0062$ & $291.41$ & $\$0.2778$ ($1.0\times$) & $9.4\%$ & $1.5\%$ & --- \\
- & Roofline+UCB1 & $3/3$ & $\mathbf{0.0971}$ & $390.99$ & $\mathbf{\$3.0759}$ ($\mathbf{11.1\times}$) & $\mathbf{85.4\%}$ & $\mathbf{76.2\%}$ & $\mathbf{\$0.3222}$ \\
- & OpenEvolve-Matched & $3/3$ & $0.0914$ & $\mathbf{391.53}$ & $\$2.8827$ ($10.4\times$) & $\mathbf{85.4\%}$ & $\mathbf{76.2\%}$ & $\$0.4526$ \\
+ & Direct Baseline & --- & $.0062$ & $291.4$ & $\$0.28$ ($1.0\times$) & $9.4\%$ & $1.5\%$ & --- \\
+ & Roofline+UCB1 & $3/3$ & $\mathbf{.0971}$ & $391.0$ & $\mathbf{\$3.08}$ ($\mathbf{11.1\times}$) & $\mathbf{85.4\%}$ & $\mathbf{76.2\%}$ & $\mathbf{\$0.322}$ \\
+ & OpenEvolve-Matched & $3/3$ & $.0914$ & $\mathbf{391.5}$ & $\$2.88$ ($10.4\times$) & $\mathbf{85.4\%}$ & $\mathbf{76.2\%}$ & $\$0.453$ \\
 \midrule
-\multirow{3}{*}{\shortstack[l]{Cross-Arch (vLLM, 67GB)\\Codex $\times$ Qwen3.6-35B MoE}}
- & Direct Baseline (Live) & --- & $0.0091$ & $357.59$ & $\$0.2606$ ($1.0\times$) & $8.8\%$ & $22.8\%$ & --- \\
- & Roofline+UCB1 & $3/3$ & $0.0692$ & $374.56$ & $\mathbf{\$2.7282}$ ($\mathbf{10.5\times}$) & $\mathbf{81.2\%}$ & $\mathbf{56.8\%}$ & $\mathbf{\$0.3260}$ \\
- & OpenEvolve-Matched & $3/3$ & $\mathbf{0.0890}$ & $\mathbf{390.47}$ & $\$2.5691$ ($9.9\times$) & $76.0\%$ & $56.6\%$ & $\$0.4247$ \\
+\multirow{3}{*}{\shortstack[l]{Cross-Arch (vLLM, 67G)\\Codex $\times$ 35B MoE}}
+ & Direct Baseline & --- & $.0091$ & $357.6$ & $\$0.26$ ($1.0\times$) & $8.8\%$ & $22.8\%$ & --- \\
+ & Roofline+UCB1 & $3/3$ & $.0692$ & $374.6$ & $\mathbf{\$2.73}$ ($\mathbf{10.5\times}$) & $\mathbf{81.2\%}$ & $\mathbf{56.8\%}$ & $\mathbf{\$0.326}$ \\
+ & OpenEvolve-Matched & $3/3$ & $\mathbf{.0890}$ & $\mathbf{390.5}$ & $\$2.57$ ($9.9\times$) & $76.0\%$ & $56.6\%$ & $\$0.425$ \\
 \midrule
-\multirow{4}{*}{\shortstack[l]{Cross-Engine (SGLang 0.5.9)\\Codex $\times$ Qwen3-8B}}
- & Direct Baseline (Live) & --- & $0.0011$ & $256.99$ & $\$0.1601$ ($1.0\times$) & $5.7\%$ & $0.8\%$ & --- \\
- & \textbf{EvoDeploy-Hybrid} & $3/3$ & $\mathbf{0.2001}$ & $\mathbf{482.43}$ & $\mathbf{\$3.5617}$ ($\mathbf{22.2\times}$) & $82.3\%$ & $71.8\%$ & $\$0.4082$ \\
- & Roofline+UCB1 & $3/3$ & $0.1745$ & $434.13$ & $\$3.2593$ ($20.4\times$) & $79.7\%$ & $\mathbf{73.3\%}$ & $\mathbf{\$0.3169}$ \\
- & OpenEvolve-Matched & $3/3$ & $0.1769$ & $468.02$ & $\$3.5028$ ($21.9\times$) & $\mathbf{83.3\%}$ & $70.1\%$ & $\$0.4138$ \\
+\multirow{4}{*}{\shortstack[l]{Cross-Engine (SGLang)\\Codex $\times$ Qwen3-8B}}
+ & Direct Baseline & --- & $.0011$ & $257.0$ & $\$0.16$ ($1.0\times$) & $5.7\%$ & $0.8\%$ & --- \\
+ & \textbf{EvoDeploy-Hybrid} & $3/3$ & $\mathbf{.2001}$ & $\mathbf{482.4}$ & $\mathbf{\$3.56}$ ($\mathbf{22.2\times}$) & $82.3\%$ & $71.8\%$ & $\$0.408$ \\
+ & Roofline+UCB1 & $3/3$ & $.1745$ & $434.1$ & $\$3.26$ ($20.4\times$) & $79.7\%$ & $\mathbf{73.3\%}$ & $\mathbf{\$0.317}$ \\
+ & OpenEvolve-Matched & $3/3$ & $.1769$ & $468.0$ & $\$3.50$ ($21.9\times$) & $\mathbf{83.3\%}$ & $70.1\%$ & $\$0.414$ \\
 \midrule
-\multirow{4}{*}{\shortstack[l]{Combined Multi-Axis\\AGY $\times$ 35B MoE (SGLang)}}
- & Direct Baseline (Live) & --- & $0.0000$ & $180.96$ & $\$0.0830$ ($1.0\times$) & $5.2\%$ & $0.0\%$ & --- \\
- & \textbf{EvoDeploy-Hybrid} & $3/3$ & $0.0000^\dagger$ & $211.14$ & $\$1.5913$ ($19.2\times$) & $76.0\%$ & $\mathbf{0.6\%}$ & $\$0.7660$ \\
- & Roofline+UCB1 & $3/3$ & $\mathbf{0.0022}$ & $219.62$ & $\$1.8088$ ($21.8\times$) & $82.8\%$ & $0.0\%$ & $\mathbf{\$0.4716}$ \\
- & OpenEvolve-Matched & $3/3$ & $0.0010$ & $\mathbf{229.51}$ & $\mathbf{\$1.8271}$ ($\mathbf{22.0\times}$) & $\mathbf{83.9\%}$ & $0.0\%$ & $\$0.8965$ \\
+\multirow{4}{*}{\shortstack[l]{Combined Multi-Axis\\AGY $\times$ 35B (SGLang)}}
+ & Direct Baseline & --- & $.0000$ & $181.0$ & $\$0.08$ ($1.0\times$) & $5.2\%$ & $0.0\%$ & --- \\
+ & \textbf{EvoDeploy-Hybrid} & $3/3$ & $.0000^\dagger$ & $211.1$ & $\$1.59$ ($19.2\times$) & $76.0\%$ & $\mathbf{0.6\%}$ & $\$0.766$ \\
+ & Roofline+UCB1 & $3/3$ & $\mathbf{.0022}$ & $219.6$ & $\$1.81$ ($21.8\times$) & $82.8\%$ & $0.0\%$ & $\mathbf{\$0.472}$ \\
+ & OpenEvolve-Matched & $3/3$ & $.0010$ & $\mathbf{229.5}$ & $\mathbf{\$1.83}$ ($\mathbf{22.0\times}$) & $\mathbf{83.9\%}$ & $0.0\%$ & $\$0.897$ \\
 \bottomrule
 \end{tabular*}
-\vspace{-0.8em}
-\end{table*}
+\vspace{-0.4em}
+\end{table}
 
-Across every evaluated cell, the frozen harness raises SLO attainment from $5.2\%\text{--}9.4\%$ to $81.2\%\text{--}85.4\%$ and multiplies economic goodput by $10.5\times\text{--}24.6\times$—including $19.2\times\text{--}22.0\times$ on the combined triple-axis extrapolation cell (SGLang~0.5.9 $\times$ $67\text{GB}$ sparse MoE $\times$ AGY), where Roofline+UCB1 achieves $2.2\times$ higher HV ($0.0022$ vs.\ $0.0010$) at $47.4\%$ lower cost than OpenEvolve-Matched ($\$0.4716$ vs.\ $\$0.8965$).
-Equally illuminating is the complementary split between physical steering and open synthesis: Roofline+UCB1 reduces total cost by $23\%\text{--}53\%$ and delivers $1.6\times\text{--}2.2\times$ faster wall-clock completion, whereas open synthesis unlocks higher algorithmic ceilings on stronger executors (AGY hits $587.65\text{ steps/min}$ and $0.3694$ HV on vLLM) and on the $67\text{GB}$ sparse MoE ($0.0890$ vs.\ $0.0692$ HV).
-EvoDeploy-Hybrid explicitly unifies both advantages.
+Across all six cells, the frozen harness raises SLO attainment from $5.2\%\text{--}9.4\%$ to $81.2\%\text{--}85.4\%$ and multiplies economic goodput by $10.5\times\text{--}24.6\times$, including $19.2\times\text{--}22.0\times$ on the combined triple-axis extrapolation cell (SGLang~0.5.9 $\times$ $67\text{GB}$ sparse MoE $\times$ AGY), where Roofline+UCB1 achieves $2.2\times$ higher HV ($0.0022$ vs.\ $0.0010$) at $47.4\%$ lower cost than OpenEvolve-Matched ($\$0.4716$ vs.\ $\$0.8965$).
+Comparing arms across cells shows a clear split between physical steering and open synthesis: Roofline+UCB1 reduces total cost by $23\%\text{--}53\%$ and finishes $1.6\times\text{--}2.2\times$ faster, whereas open synthesis raises ceilings on stronger executors (AGY hits $587.65\text{ steps/min}$, $0.3694$ HV on vLLM) and $67\text{GB}$ sparse MoE ($0.0890$ vs.\ $0.0692$ HV); EvoDeploy-Hybrid unifies both.
 
 \subsection{Cross-Layer External Tier-1 Benchmarks}
 To verify that EvoDeploy's telemetry-driven loop extends beyond HTTP middleware to CUDA operators and upstream $\mathcal{S}_1$ serving recipes, Figure~\ref{fig:external} reports four external hardware suites on the same A100-80GB testbed:
 \begin{itemize}[leftmargin=*, itemsep=1.5pt, topsep=2pt, parsep=0pt]
-  \item \textbf{Infrathon LMCache KV Transfer (155 cases $\times$ 3 trials, bit-exact):} Starting from official seed $v_{001}$ ($43.95\text{ GB/s}$ aggregate), five profiling-guided evolution rounds discover a $<15\text{ MiB}$ direct-UVA threshold, fused multi-object DMA staging, and power-of-two head-index shifts ($v_{006}$), raising aggregate throughput by $\mathbf{+42.7\%}$ to $62.71\text{ GB/s}$—including $\mathbf{2.58\times}$ on overlap ($5.42 \to 14.00\text{ GB/s}$, $0.00$ foreground compute loss) and $+60.2\%$ on host-duplex ($25.48 \to 40.81\text{ GB/s}$).
+  \item \textbf{Infrathon LMCache KV Transfer (155 cases $\times$ 3 trials, bit-exact):} Starting from official seed $v_{001}$ ($43.95\text{ GB/s}$ aggregate), five profiling-guided evolution rounds discover a $<15\text{ MiB}$ direct-UVA threshold, fused multi-object DMA staging, and power-of-two head-index shifts ($v_{006}$), raising aggregate throughput by $\mathbf{+42.7\%}$ to $62.71\text{ GB/s}$, including $\mathbf{2.58\times}$ on overlap ($5.42 \to 14.00\text{ GB/s}$, $0.00$ foreground compute loss) and $+60.2\%$ on host-duplex ($25.48 \to 40.81\text{ GB/s}$).
   \item \textbf{InferenceBench Scenarios C \& D (official evaluator):} Telemetry profiling diagnoses why prior LLM agents lost to vLLM Default on Scenario~C ($-4.86\%$, $1.7534$ vs.\ $1.8429\text{ req/s}$): mistakenly disabling prefix caching under a false zero-reuse prior destroys cross-profile prefix hits. Preserving prefix caching with FlashInfer and wider batch limits allows strictly lossless BF16 ($1.8552$, $+0.67\%$, winning all three arrival profiles) and compliant FP8 KV ($1.8840$, $+2.23\%$) to surpass vLLM Default; on Scenario~D ($4096/2048$), lossless BF16 ($3.3838$, $+1.92\%$, $4/4$ greedy exact) beats both Default ($3.3201$) and lossy FP8 KV ($3.3476$, $3/4$ exact).
   \item \textbf{CPU Prefix Hashing \& 24K Long-Context Serving:} On the LMSysDojo vLLM~\#4696 32K hashing hotspot, zero-dependency \emph{uint32-array + blake2b} cuts hashing latency from $453.94\text{ms}$ (pre-\#4696 $O(L^2)$) and $3.58\text{ms}$ (vLLM~0.30 \emph{sha256}) to $1.46\text{ms}$ ($2.5\times$ faster). On $24\text{K}$-token dual-scenario serving, accurate tokenizer calibration and prefix caching yield $100\%$ QA accuracy ($30/30$ pass) and a $13.9\times$ median TTFT reduction from first-read ($1009.5\text{ms}$) to follow-up ($72.8\text{ms}$).
 \end{itemize}
 
-\begin{figure*}[t]
+\begin{figure}[t]
   \centering
   \includegraphics[width=0.96\textwidth]{figures/fig4_external_mech.pdf}
-  \vspace{-1.0em}
+  \vspace{-0.6em}
   \caption{Cross-layer external Tier-1 benchmarks and mechanistic KV recovery on A100-80GB. (a)~Bit-exact Infrathon LMCache CUDA evolution ($v_{001} \to v_{006}$) achieves $+42.7\%$ aggregate and $2.58\times$ overlap throughput across all 155 public cases. (b)~InferenceBench Scenarios~C and~D: strictly lossless BF16 beats vLLM Default on both workloads and outperforms lossy FP8 KV on Scenario~D while exposing the $-4.86\%$ no-prefix trap. (c)~Evolved $\mathcal{S}_2$ admission policies recover prefix KV hit rates ($0.7\% \to 73.2\%$) and SLO attainment ($5.7\% \to 85.4\%$) across vLLM, SGLang, and $67\text{GB}$ sparse MoE.}
   \label{fig:external}
-  \vspace{-0.8em}
-\end{figure*}
+  \vspace{-0.4em}
+\end{figure}
 
 % =====================================================================
 \section{Ablations, Kill Criteria, and Case Studies}
 \label{sec:ablations}
 
-Table~\ref{tab:ablation} presents our complete five-arm causal ablation on live $2\times\text{A100-80GB}$ ($20/20$ strict audit passes) specifically designed to test pre-registered Kill Criteria~1 and~2 alongside recombination parity.
+Table~\ref{tab:ablation} presents our complete five-arm causal ablation on live $2\times\text{A100-80GB}$ ($20/20$ strict audit passes) testing pre-registered Kill Criteria~1 and~2 alongside recombination parity.
 
-\begin{table*}[t]
+\begin{table}[t]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{2.0pt}
-\caption{Five-arm live $2\times\text{A100-80GB}$ causal ablation on the algorithmic $\mathcal{S}_2$ gateway benchmark (vLLM~0.30, Qwen3-8B, 4 rounds, $20/20$ strict pass). Negative/neutral cells are preserved transparently per P0 attribution discipline.}
+\scriptsize
+\setlength{\tabcolsep}{1.4pt}
+\caption{Five-arm live $2\times\text{A100-80GB}$ causal ablation on the algorithmic $\mathcal{S}_2$ gateway benchmark (vLLM~0.30, Qwen3-8B, 4 rounds, $20/20$ strict pass), reporting negative and neutral controls transparently.}
 \label{tab:ablation}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llcccccccr@{}}
 \toprule
-\multicolumn{2}{l}{\textbf{Ablation Arm}} & \multicolumn{4}{c}{\textbf{Quality \& Latency}} & \multicolumn{3}{c}{\textbf{Full-Stack Cost}} & \textbf{Dominance} \\
+\multicolumn{2}{l}{\textbf{Ablation Arm}} & \multicolumn{4}{c}{\textbf{Quality \& Latency}} & \multicolumn{3}{c}{\textbf{Full-Stack Cost}} & \textbf{Dom.} \\
 \cmidrule(lr){1-2}\cmidrule(lr){3-6}\cmidrule(lr){7-9}\cmidrule(lr){10-10}
 \textbf{Arm} & \textbf{Role} & \textbf{HV} & \textbf{Steps/m} & \textbf{\$/\$} & \textbf{TTFT $p_{50}$} & \textbf{Calls (API)} & \textbf{GPU0} & \textbf{Total} & \textbf{C vs.\ OE} \\
 \midrule
-Roofline (Uniform) & Sub-edit (D8) & $\mathbf{.2198}$ & $\mathbf{493.4}$ & $\mathbf{\$3.851}$ & $53.1\text{ms}$ & $4$ ($\$0.37$) & $\$0.00$ & $\$0.420$ & $\mathbf{.50/.00}$ \\
-Roofline (HERO) & Floor (KC1) & $.2184$ & $492.5$ & $\$3.847$ & $\mathbf{52.9\text{ms}}$ & $\mathbf{4}$ ($\mathbf{\$0.37}$) & $\$0.00$ & $\mathbf{\$0.416}$ & $\mathbf{.50/.00}$ \\
-OpenEvolve-Match & Parity (D2) & $.2130$ & $488.7$ & $\$3.639$ & $61.2\text{ms}$ & $4$ ($\$0.54$) & $\$0.00$ & $\$0.582$ & --- \\
-4B (No-Critique) & Steer (KC2) & $.1866$ & $471.4$ & $\$3.648$ & $56.8\text{ms}$ & $4$ ($\$0.41$) & $\$0.20$ & $\$0.650$ & $.25/.33$ \\
-4B (+Critique) & Full (KC1/2) & $.2079$ & $488.4$ & $\$3.699$ & $55.3\text{ms}$ & $7$ ($\$0.90$) & $\$0.46$ & $\$1.396$ & $.50/.20$ \\
+Roofline (Uniform) & Uniform & $\mathbf{.2198}$ & $\mathbf{493.4}$ & $\mathbf{\$3.851}$ & $53.1\text{ms}$ & $4$ ($\$0.37$) & $\$0.00$ & $\$0.420$ & $\mathbf{.50/.00}$ \\
+Roofline (HERO) & Determ. & $.2184$ & $492.5$ & $\$3.847$ & $\mathbf{52.9\text{ms}}$ & $\mathbf{4}$ ($\mathbf{\$0.37}$) & $\$0.00$ & $\mathbf{\$0.416}$ & $\mathbf{.50/.00}$ \\
+OpenEvolve-Match & Parity & $.2130$ & $488.7$ & $\$3.639$ & $61.2\text{ms}$ & $4$ ($\$0.54$) & $\$0.00$ & $\$0.582$ & --- \\
+4B (No-Critique) & 4B steer & $.1866$ & $471.4$ & $\$3.648$ & $56.8\text{ms}$ & $4$ ($\$0.41$) & $\$0.20$ & $\$0.650$ & $.25/.33$ \\
+4B (+Critique) & 4B+crit. & $.2079$ & $488.4$ & $\$3.699$ & $55.3\text{ms}$ & $7$ ($\$0.90$) & $\$0.46$ & $\$1.396$ & $.50/.20$ \\
 \bottomrule
 \end{tabular*}
-\vspace{-0.8em}
-\end{table*}
+\vspace{-0.4em}
+\end{table}
 
 \paragraph{Does an untrained local SLM add value beyond deterministic gates? (Kill Criterion~1).}
-Our live hardware data yields an unequivocal, scientifically disciplined answer: \emph{in zero-shot training-free mode, no.}
+In zero-shot training-free mode, the answer is no.
 Even after disabling hard critique (\emph{Zero-Shot 4B No-Critique}), an untrained local $4\text{B}$ steering controller lags \emph{Roofline+UCB1} in both 3D HV ($0.1866$ vs.\ $0.2184$) and total cost ($\$0.6503$ vs.\ $\$0.4159$), though structured steering still cuts frontier executor synthesis time by $37\%$ relative to unsteered OpenEvolve ($297.5\text{s}$ vs.\ $471.4\text{s}$).
 On the simpler $\mathcal{S}_2$ scheduler wrapper target, \emph{Roofline+UCB1} similarly dominated zero-shot $4\text{B}$ ($0.1167$ vs.\ $0.0678$ HV, $60.98$ vs.\ $67.27\text{ GB}$ VRAM).
-Rather than hiding this counterexample, we honor Kill Criterion~1 by replacing zero-shot $4\text{B}$ steering with our Stage~I deterministic \emph{Roofline+UCB1} anchor and scoping calibrated SLM world-model post-training to dedicated follow-on work.
+Following Kill Criterion~1, we replace zero-shot $4\text{B}$ steering with our Stage~I deterministic \emph{Roofline+UCB1} anchor and scope calibrated SLM world-model post-training to dedicated follow-on work.
 
 \paragraph{Auditing uncalibrated hard Critique (Kill Criterion~2).}
-Comparing \emph{Zero-Shot 4B (+Critique)} against \emph{No-Critique} directly triggers Kill Criterion~2: the uncalibrated $4\text{B}$ critic falsely flagged valid patches for revision in $3/4$ rounds, increasing wall-clock by $2.33\times$ ($1002.3\text{s}$ vs.\ $429.4\text{s}$), frontier API spend by $2.19\times$ ($\$0.895$ vs.\ $\$0.408$), and full-stack cost by $2.15\times$ ($\$1.396$ vs.\ $\$0.650$; $3.36\times$ vs.\ Roofline) without beating the deterministic floor.
-Disabling hard zero-shot critique immediately eliminates this overhead.
+Comparing \emph{Zero-Shot 4B (+Critique)} against \emph{No-Critique} directly triggers Kill Criterion~2: the uncalibrated $4\text{B}$ critic falsely flagged valid patches for revision in $3/4$ rounds, raising wall-clock by $2.33\times$ ($1002.3\text{s}$ vs.\ $429.4\text{s}$), frontier API spend by $2.19\times$ ($\$0.895$ vs.\ $\$0.408$), and full-stack cost by $2.15\times$ ($\$1.396$ vs.\ $\$0.650$; $3.36\times$ vs.\ Roofline) without beating the deterministic floor; disabling hard zero-shot critique eliminates this cost.
 
 \paragraph{Isolating recombination on short horizons (HERO vs.\ Uniform Sub-Edit).}
 Holding the steering controller and loop identical at $4$ rounds, \emph{HERO} ($0.2184$ HV, $\$0.4159$) and \emph{Uniform Sub-Edit} ($0.2198$ HV, $\$0.4201$) tie within run noise ($\Delta\text{HV} = -0.0014$).
-This cleanly attributes short-horizon $\mathcal{S}_2$ gains to typed physical steering, whitelisted EVOLVE-BLOCK containment, and two-stage smoke verification rather than recombination heuristics alone.
+This attributes short-horizon $\mathcal{S}_2$ gains to typed physical steering, whitelisted EVOLVE-BLOCK containment, and smoke verification rather than recombination choice.
 
 \paragraph{Mechanistic case study: autonomously synthesized KV-aware admission policies.}
-Inspecting winning evolved source patches inside the whitelisted block reveals why open Stage~II synthesis outperforms fixed parameter menus (Fig.~\ref{fig:external}c).
+Inspecting winning evolved source patches inside the whitelisted block explains why open Stage~II synthesis outperforms fixed parameter menus (Figure~\ref{fig:external}c).
 Under direct passthrough, admitting all $48$ sessions simultaneously causes Turn-0 prompts to evict Turn-1/2 prefixes during tool waits, dropping prefix hit rates to $0.7\%$.
-In Stage~I, Roofline+UCB1 decouples admitted programs from in-flight concurrency ($K_{\mathrm{prog}}=24, K_{\mathrm{inf}}=16$), instantly lifting prefix hits to $73.2\%$ and eliminating preemptions.
-In Stage~II, open synthesis goes further: on vLLM, AGY autonomously invented \emph{remaining-turn KV growth-reserve accounting}, reserving $(3 - t_{\mathrm{turn}})\times 400\text{B}$ per admitted session so early Turn-0 admissions never overflow the $\sim 52\text{K}$-token KV cache at Turns~2--3 ($587.65\text{ steps/min}$, $\$4.1558/\$$, $0.3694$ HV).
+In Stage~I, Roofline+UCB1 decouples admitted programs from in-flight concurrency ($K_{\mathrm{prog}}=24, K_{\mathrm{inf}}=16$), lifting prefix hits to $73.2\%$ and eliminating preemptions.
+In Stage~II, open synthesis goes further: on vLLM, AGY invented \emph{remaining-turn KV growth-reserve accounting}, reserving $(3 - t_{\mathrm{turn}})\times 400\text{B}$ per admitted session so early Turn-0 admissions never overflow the $\sim 52\text{K}$-token KV cache at Turns~2--3 ($587.65\text{ steps/min}$, $\$4.1558/\$$, $0.3694$ HV).
 On SGLang RadixAttention, EvoDeploy-Hybrid independently synthesized \emph{proportional headroom reservation} ($b + \max(1024, b/8)$) paired with deepest-turn-first priority, strictly dominating both fixed Roofline+UCB1 and unsteered OpenEvolve ($\operatorname{C} = 1.000$ vs.\ $0.000$).
 
 % =====================================================================
@@ -393,17 +379,17 @@ On SGLang RadixAttention, EvoDeploy-Hybrid independently synthesized \emph{propo
 \label{sec:related}
 
 \paragraph{LLM serving engines and adaptive runtimes.}
-Upstream serving systems such as vLLM~\cite{kwon2023vllm} and SGLang~\cite{zheng2024sglang} optimize paged attention and prefix trees, while newer research runtimes such as RSInfer~\cite{rsinfer2026}, $\mu$Smith~\cite{usmith2026}, and Evolving Infra~\cite{evolvinginfra2026} redesign engine internals or compile specialized serving paths.
-EvoDeploy is strictly orthogonal and zero-invasion: it evolves transparent middleware and engine recipes atop unmodified upstream vLLM and SGLang, and can compose directly with hot-reload engines to amortize startup latency.
+Upstream serving systems such as vLLM~\citep{kwon2023vllm} and SGLang~\citep{zheng2024sglang} optimize paged attention and prefix trees, while newer research runtimes such as RSInfer~\citep{rsinfer2026}, $\mu$Smith~\citep{usmith2026}, and Evolving Infra~\citep{evolvinginfra2026} redesign engine internals or compile specialized serving paths.
+EvoDeploy is orthogonal and zero-invasion: it evolves transparent middleware and engine recipes atop unmodified upstream vLLM and SGLang, and can compose directly with hot-reload engines to amortize startup latency.
 
 \paragraph{Autonomous systems optimization and evolutionary coding.}
-Recent benchmarks—InferenceBench~\cite{inferencebench2026}, Infrathon~\cite{infrathon2026}, and ServerBench~\cite{serverbench2026}—show that naive coding agents lag classical Bayesian optimization (SMAC3~\cite{lindauer2022smac3}) on $\mathcal{S}_1$ tuning while struggling with stability on $\mathcal{S}_2$ code synthesis.
-Approaches like LMSysDojo~\cite{lmsysdojo2026} train RL analysis models, whereas A2Optimizer~\cite{a2optimizer2026} relies on handcrafted discrete-event cluster simulators, and OpenEvolve~\cite{openevolve2025} runs unsteered island evolution.
-EvoDeploy requires zero model retraining and zero cluster simulators: by diagnosing why unsteered evolution collapses and why uncalibrated zero-shot SLMs inflate full-stack cost, its two-stage physical-to-open loop achieves superior reliability and Pareto efficiency under full-stack resource parity.
+Recent systems benchmarks, including InferenceBench~\citep{inferencebench2026}, Infrathon~\citep{infrathon2026}, and ServerBench~\citep{serverbench2026}, show that naive coding agents lag classical Bayesian optimization (SMAC3~\citep{lindauer2022smac3}) on $\mathcal{S}_1$ tuning while struggling with stability on $\mathcal{S}_2$ code synthesis.
+Approaches like LMSysDojo~\citep{lmsysdojo2026} train RL analysis models, A2Optimizer~\citep{a2optimizer2026} relies on handcrafted discrete-event cluster simulators, and OpenEvolve~\citep{openevolve2025} runs unsteered island evolution.
+EvoDeploy requires zero model retraining and zero cluster simulators: by diagnosing why unsteered evolution collapses and why uncalibrated zero-shot SLMs inflate full-stack cost, its two-stage physical-to-open loop improves reliability and Pareto efficiency under full-stack resource parity.
 
 \paragraph{Conclusion.}
 We presented EvoDeploy, a training-free, zero-invasion two-stage co-evolution harness for lossless LLM serving deployment.
-Grounded in controlled $2\times\text{A100-80GB}$ telemetry under strict full-stack cost accounting, EvoDeploy-Hybrid eliminates multi-seed collapse ($+48.3\%$ median HV over parity-locked OpenEvolve at lower cost), strictly dominates baselines on SGLang RadixAttention ($\operatorname{C}=1.000$), and transfers zero-edit across executors, engines, dense and $67\text{GB}$ sparse MoE models, and CUDA operator benchmarks.
+Grounded in controlled $2\times\text{A100-80GB}$ telemetry under full-stack cost accounting, EvoDeploy-Hybrid eliminates multi-seed collapse ($+48.3\%$ median HV over parity-locked OpenEvolve at lower cost), strictly dominates baselines on SGLang RadixAttention ($\operatorname{C}=1.000$), and transfers zero-edit across executors, engines, dense and $67\text{GB}$ sparse MoE models, and CUDA operator benchmarks.
 
 % =====================================================================
 \clearpage
@@ -416,14 +402,14 @@ It is not a universal formal proof over arbitrary unseen inputs, stochastic deco
 
 \paragraph{Uncalibrated zero-shot SLM boundary.}
 Consistent with Kill Criteria~1 and~2, our live ablations establish that frozen, untrained $4\text{B}$ SLMs lack calibrated continuous risk probabilities for hard critique and trail deterministic Roofline+UCB1 steering under full GPU0 billing.
-Unlocking calibrated neural critics and learned action world models requires dedicated post-training on verified hardware trajectories, which we scope cleanly to follow-on work.
+Unlocking calibrated neural critics and learned action world models requires dedicated post-training on verified hardware trajectories, which we scope to follow-on work.
 
 \paragraph{Transfer power and upstream cold-restart floor.}
 Our three-seed holdout and single-topology $2\times\text{A100-80GB}$ cross-axis cells provide descriptive zero-edit transfer evidence rather than high-powered multi-cluster population inference.
-Operating as zero-invasion middleware also leaves $\mathcal{S}_1$ validation restart latency bounded by upstream engine startup times unless paired orthogonally with hot-reload engines~\cite{rsinfer2026}.
-Lossy optimizations (KV quantization beyond benchmark-mandated comparisons, prompt rewriting) and multi-node orchestration are explicitly excluded from our lossless track.
+Operating as zero-invasion middleware also leaves $\mathcal{S}_1$ validation restart latency bounded by upstream engine startup times unless paired orthogonally with hot-reload engines~\citep{rsinfer2026}.
+Lossy optimizations (KV quantization beyond benchmark-mandated comparisons, prompt rewriting) and multi-node orchestration are excluded from our lossless track.
 
-\bibliographystyle{plain}
+\bibliographystyle{plainnat}
 \bibliography{references}
 
 % =====================================================================
@@ -443,7 +429,7 @@ For every run, realized cost is computed identically as
   C_{\mathrm{total}} = C_{\mathrm{API}} + \frac{t_{\mathrm{GPU1}}}{3600}\cdot r_{\mathrm{A100}} + \mathbb{I}[\mathrm{SLM}] \cdot \frac{t_{\mathrm{wall}}}{3600}\cdot r_{\mathrm{A100}},
 \end{equation}
 with $r_{\mathrm{A100}} = \$1.64/\text{hr}$.
-Notice that arms utilizing a local SLM pay for GPU0 over the \emph{entire} wall-clock duration $t_{\mathrm{wall}}$ rather than only active inference milliseconds, ensuring strict parity with dedicated GPU provisioning.
+Arms utilizing a local SLM pay for GPU0 over the \emph{entire} wall-clock duration $t_{\mathrm{wall}}$ rather than only active inference milliseconds, ensuring parity with dedicated GPU provisioning.
 
 \paragraph{SGLang 0.5.9 isolated deployment environment.}
 Cross-engine transfer on SGLang~0.5.9 (RadixAttention) runs inside an isolated virtual environment (SGLang~0.5.9, sgl-kernel~0.3.21, PyTorch~2.9.1+cu128, FlashInfer~0.6.3, Transformers~4.57.1) with Prometheus metrics enabled and mechanical metric-name adaptation (cached tokens, prompt tokens, cache hit rate, and retracted requests), with zero modifications to prompts, Roofline thresholds, or candidate policies.

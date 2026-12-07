@@ -1006,5 +1006,91 @@
       }
     ],
     "sum_checks": []
+  },
+  "defense_verifications": {
+    "D1": {
+      "file": "paper/main.tex",
+      "sha256": "920d9753fa1d552042e8d11244e1cc6fad5f39ad36478bb91b59f684787d90c6",
+      "location": "Sec. 6 (Tab. 4, Kill Criterion 1)",
+      "status": "verified_in_main_text"
+    },
+    "D2": {
+      "file": "paper/main.tex",
+      "sha256": "920d9753fa1d552042e8d11244e1cc6fad5f39ad36478bb91b59f684787d90c6",
+      "location": "Sec. 1, Sec. 5.1 (Tab. 2), Sec. 7",
+      "status": "verified_in_main_text"
+    },
+    "D3": {
+      "file": "paper/main.tex",
+      "sha256": "920d9753fa1d552042e8d11244e1cc6fad5f39ad36478bb91b59f684787d90c6",
+      "location": "Sec. 4 (Full-stack cost accounting), Sec. 5 (Fig. 3b)",
+      "status": "verified_in_main_text"
+    },
+    "D4": {
+      "file": "paper/main.tex",
+      "sha256": "920d9753fa1d552042e8d11244e1cc6fad5f39ad36478bb91b59f684787d90c6",
+      "location": "Sec. 3.4, Sec. 6 (Tab. 4, Kill Criterion 2)",
+      "status": "verified_in_main_text"
+    },
+    "D5": {
+      "file": "paper/main.tex",
+      "sha256": "920d9753fa1d552042e8d11244e1cc6fad5f39ad36478bb91b59f684787d90c6",
+      "location": "Sec. 5.1-5.2 (Tab. 2, Tab. 3, Fig. 3c)",
+      "status": "verified_in_main_text"
+    },
+    "D6": {
+      "file": "paper/main.tex",
+      "sha256": "920d9753fa1d552042e8d11244e1cc6fad5f39ad36478bb91b59f684787d90c6",
+      "location": "Sec. 2.2 (Failure 2), Sec. 6 (Tab. 4)",
+      "status": "verified_in_main_text"
+    },
+    "D7": {
+      "file": "paper/main.tex",
+      "sha256": "920d9753fa1d552042e8d11244e1cc6fad5f39ad36478bb91b59f684787d90c6",
+      "location": "Sec. 2.2 (Failure 1), Sec. 6",
+      "status": "verified_in_main_text"
+    },
+    "D8": {
+      "file": "paper/main.tex",
+      "sha256": "920d9753fa1d552042e8d11244e1cc6fad5f39ad36478bb91b59f684787d90c6",
+      "location": "Sec. 5.1 (Tab. 2), Sec. 6 (Tab. 4, HERO vs Uniform)",
+      "status": "verified_in_main_text"
+    },
+    "D9": {
+      "file": "paper/main.tex",
+      "sha256": "920d9753fa1d552042e8d11244e1cc6fad5f39ad36478bb91b59f684787d90c6",
+      "location": "Sec. 3.2, Sec. 6 (Tab. 4, Kill Criterion 1)",
+      "status": "verified_in_main_text"
+    },
+    "D10": {
+      "file": "paper/main.tex",
+      "sha256": "920d9753fa1d552042e8d11244e1cc6fad5f39ad36478bb91b59f684787d90c6",
+      "location": "Sec. 4 (Full-stack cost accounting), App. A",
+      "status": "verified_in_main_text"
+    },
+    "D11": {
+      "file": "paper/main.tex",
+      "sha256": "920d9753fa1d552042e8d11244e1cc6fad5f39ad36478bb91b59f684787d90c6",
+      "location": "Sec. 3.4, Sec. 6 (Tab. 4, Kill Criterion 2)",
+      "status": "verified_in_main_text"
+    },
+    "D12": {
+      "file": "paper/main.tex",
+      "sha256": "920d9753fa1d552042e8d11244e1cc6fad5f39ad36478bb91b59f684787d90c6",
+      "location": "Sec. 2.1, Sec. 4 (Tab. 1), Limitations",
+      "status": "verified_in_main_text"
+    },
+    "D13": {
+      "file": "paper/main.tex",
+      "sha256": "920d9753fa1d552042e8d11244e1cc6fad5f39ad36478bb91b59f684787d90c6",
+      "location": "Sec. 2.1, Sec. 4, Sec. 5 (Tab. 2-3), App. A",
+      "status": "verified_in_main_text"
+    },
+    "D14": {
+      "file": "paper/main.tex",
+      "sha256": "920d9753fa1d552042e8d11244e1cc6fad5f39ad36478bb91b59f684787d90c6",
+      "location": "Sec. 4 (Statistical protocol), Sec. 5.2 (Tab. 3), Limitations",
+      "status": "verified_in_main_text"
+    }
   }
 }
