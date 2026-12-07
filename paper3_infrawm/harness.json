@@ -200,6 +200,28 @@
       "control": "Restore 54153 GPU keepalive immediately after smoke test; lock 2*sigma_hw noise deadzone for Phase 1B labeling.",
       "acceptance": "Exact sigma_hw recorded; Qwen3.5-4B LoRA + Dual-Head Critic forward/backward + gradient step succeeds with zero OOM and <50ms batch inference latency.",
       "decision_rule": "Unblock Phase 1B real-hardware K=8 candidate-pool factory and full InfraWM-4B-Critic training."
+    },
+    "EXP-P3-POOL-FACTORY-01": {
+      "kind": "data_collection",
+      "study_id": "p3_pools_v1",
+      "split_role": "dev",
+      "objective": "Harvest ~288 real-hardware Same-Anchor K=8 S2 candidate-pool trajectories on 54153 (20 ID train pools + 4 ID val pools + 4 unseen-template val pools on vLLM 0.30.0 + 8 zero-shot OOD pools on SGLang 0.5.9).",
+      "change_scope": "paper3_infrawm/data_pipeline/collect_same_anchor_pools.py",
+      "control": "Exact Paper 1 eval_agent_gateway_s2.py verifier; identical anchor_metrics within each K=8 pool; 4 algorithmic families strictly held out from training.",
+      "acceptance": ">=250 verified real-GPU candidates across ID, Unseen-Template, and SGLang OOD splits with >=30% negative/degraded/fail diversity.",
+      "decision_rule": "Feed into EXP-P3-CRITIC-V1-01 to test KC-P3-1."
+    },
+    "EXP-P3-CRITIC-V1-01": {
+      "kind": "candidate",
+      "study_id": "p3_pools_v1",
+      "split_role": "dev",
+      "target_arm": "infrawm-4b-critic",
+      "ref_arm": "xgb-telemetry-ast",
+      "objective": "Train first InfraWM-4B-Critic (Qwen3.5-4B LoRA + float32 Dual-Head with Huber + 2*sigma_hw Bradley-Terry ranking + BCE + Brier) strictly on ID train pools and evaluate KC-P3-1 against XGBoost, Code-TFIDF, and ZeroShot-4B-Platt on Same-Anchor ID Val, Unseen-Template Val, and Zero-Shot SGLang OOD pools.",
+      "change_scope": "paper3_infrawm/trainers/dual_head_critic.py",
+      "control": "Strict frozen source thresholds (no OOD retuning); identical fully-verified K=8 pools across all critics.",
+      "acceptance": "KC-P3-1: Beats XGBoost & Code-TFIDF on Unseen-Template & SGLang OOD within-pool Spearman rho, Top-1 HV Regret, AUROC, and ECE (<=0.08 target on ID / lowest OOD ECE).",
+      "decision_rule": "If KC-P3-1 passes, scale factory to 1,200+ trajectories and advance to M2 (PT-OPD) & M3 (CA-GRPO); if not, diagnose failure mode and iterate before scaling."
     }
   },
   "venue_landscape": {

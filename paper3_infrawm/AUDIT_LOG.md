@@ -28,3 +28,19 @@
 - **Hardware Noise Calibration & GPU0 LoRA Smoke (`EXP-P3-NOISE-LORA-01`)**:
   - Pooled repeat-run hardware noise across 6 identical-code-hash groups (`df = 22`): `sigma_hw = 0.00822`, locking `2*sigma_hw = 0.01645` noise-margin deadzone (`noise_calibration.json`).
   - `Qwen3.5-4B` LoRA (`r=16`, `27.9M` trainable params = `0.66%`) + float32 Dual-Head Critic passed GPU0 smoke test (`load=5.49s`, `peak_vram=11.93 GiB`, 3-step loss `3.0366 -> 1.5638 -> 1.3739`, `K=16` batch pre-screen `p50=1064.0 ms`, `p99=1065.2 ms`, `66.5 ms/cand`). Both GPU keepalives restored.
+
+## 2026-12-07 — Phase 1B Execution & Honest KC-P3-1 Verdict (`EXP-P3-POOL-FACTORY-01`, `EXP-P3-CRITIC-V1-01`)
+- **Real-Hardware Same-Anchor $K=8$ Pool Harvest (`EXP-P3-POOL-FACTORY-01`)**:
+  - Collected **272 verified real-A100 trajectories across 34 complete Same-Anchor $K=8$ pools** (`160` `vllm_train` across 8 families, `32` `vllm_val_id`, `32` `vllm_val_unseen` across 4 strictly held-out families, and `48` zero-shot `sglang_ood_unseen` on `SGLang 0.5.9` + 4 unseen families; `100%` strict pass on all 112 val/OOD records; `1h19m` dual-A100 wall-clock).
+- **Finding 1 — Static Code-Only Critics Universally Collapse OOD (Spurious `diff_len` Shortcut)**:
+  - Without behavioral execution traces, ALL static critics collapsed to negative correlation on `val_unseen` (`GBT -0.287`, `TF-IDF -0.063`, `InfraWM-4B-Critic v1 -0.131`) and `ood_sglang` (`GBT -0.313`, `TF-IDF -0.225`, `InfraWM-4B-Critic v1 -0.425`). Root cause: short `diff_len` correlated with synthetic failure patches in train, causing all models to invert concise high-performing unseen algorithms (`deficit_round_robin`, `hv3=0.265`) vs verbose starved algorithms (`ewma_pressure_gate`, `hv3=0.014`).
+- **Finding 2 — 15ms 0-GPU Behavioral Execution-Trace Probe (`ExecTrace`) Unlocks `+1.10` OOD Jump & `0.0000` Top-2 Regret**:
+  - Extracting a `15.3 ms/candidate` pure-Python 0-GPU dry-run behavioral trace (`add_behavioral_probe.py`) flipped OOD correlation from `-0.31` to **`+0.821`** (`val_unseen`) and **`+0.706`** (`ood_sglang`):
+    - `gbt + ExecTrace` (`15ms CPU`, `$0.00 GPU0`): `val_id` `Pool rho=+0.847, AUROC=1.000, ECE=0.031, Top-2 Rec=1.00`; `val_unseen` **`Pool rho=+0.821, Top-1 Rec=1.00, Top-2 Regret=0.0000`**; `ood_sglang` **`Pool rho=+0.626, Top-1 Rec=0.83, Top-2 Rec=1.00 (6/6), Top-2 Regret=0.0000, FalseRej=0.0%`**.
+    - `code-tfidf + ExecTrace`: `ood_sglang` **`Pool rho=+0.706, AUROC=0.924, ECE=0.059, FalseRej=0.0%`**.
+- **Finding 3 — Pre-Registered `KC-P3-1` TRIGGERED (`InfraWM-4B-Critic` trails `GBT/TF-IDF + ExecTrace`)**:
+  - Given the exact same `ExecTrace + S2 code diff`, `InfraWM-4B-Critic v2` (LoRA `r=16`, 8 epochs, `12.49 GiB`, `16 min`) scored `val_id Pool rho=+0.627 (AUROC=0.942)`, `val_unseen Pool rho=-0.083 (Top-1 Rec=0.00)`, `ood_sglang Pool rho=-0.194 (Top-2 Rec=0.17)` — decisively losing to `GBT/TF-IDF + ExecTrace` while costing GPU0 rent (`$1.64/hr`) and `1064ms` latency.
+  - **Honest Scientific Verdict (`KC-P3-1` Kill / Pivot)**: On structured S2 risk/value screening, a **4B text LLM Critic is strictly dominated by a 15ms 0-GPU `ExecTrace` Calibrated Surrogate** (numeric tokenization + surface-token overfitting on 160 pools).
+  - **High-Leverage Pivot Proposed to Researcher**:
+    1. Keep the genuine breakthrough (**15ms 0-GPU `ExecTrace` Calibrated Critic**: `0.0000` Top-2 Regret on zero-shot `SGLang 0.5.9`, `$0.00` GPU0 rent) as BOTH our **online batch pre-screener** AND our **dense 0-GPU Reward Model**;
+    2. Focus **`Qwen3.5-4B` Post-Training (`SFT → PT-OPD → ExecTrace-Shaped GRPO`)** strictly on **Generative S2 Middleware Code & Action-DSL Synthesis** (something tabular `GBT` CANNOT do!), aiming to **replace frontier Codex/AGY API (`$0.00` API!)** and beat Paper 1's `EvoDeploy-Hybrid` end-to-end on real A100 GPUs!

@@ -1,0 +1,164 @@
+{
+  "val_id": {
+    "random-baseline": {
+      "n": 32,
+      "n_pools": 4,
+      "within_pool_rho": 0.0043,
+      "top1_hv_regret": 0.1299,
+      "top2_hv_regret": 0.0728,
+      "top1_recall_2sig": 0.1363,
+      "top2_recall_2sig": 0.2825,
+      "auroc": 0.4983,
+      "brier": 0.3357,
+      "ece_5bin": 0.2935,
+      "false_reject_rate": 0.51
+    },
+    "gbt-telemetry-ast": {
+      "n": 32,
+      "n_pools": 4,
+      "within_pool_rho": 0.5703,
+      "top1_hv_regret": 0.10164,
+      "top2_hv_regret": 0.05897,
+      "top1_recall_2sig": 0.0,
+      "top2_recall_2sig": 0.0,
+      "auroc": 0.9333,
+      "brier": 0.1185,
+      "ece_5bin": 0.1334,
+      "false_reject_rate": 0.0526
+    },
+    "code-tfidf-ridge": {
+      "n": 32,
+      "n_pools": 4,
+      "within_pool_rho": 0.4716,
+      "top1_hv_regret": 0.04927,
+      "top2_hv_regret": 0.04223,
+      "top1_recall_2sig": 0.25,
+      "top2_recall_2sig": 0.25,
+      "auroc": 0.8208,
+      "brier": 0.1288,
+      "ece_5bin": 0.0857,
+      "false_reject_rate": 0.0526
+    },
+    "infrawm-4b-critic": {
+      "n": 32,
+      "n_pools": 4,
+      "within_pool_rho": 0.6415,
+      "top1_hv_regret": 0.04927,
+      "top2_hv_regret": 0.04223,
+      "top1_recall_2sig": 0.25,
+      "top2_recall_2sig": 0.25,
+      "auroc": 0.7708,
+      "brier": 0.2002,
+      "ece_5bin": 0.0819,
+      "false_reject_rate": 0.0
+    }
+  },
+  "val_unseen": {
+    "random-baseline": {
+      "n": 32,
+      "n_pools": 4,
+      "within_pool_rho": 0.0067,
+      "top1_hv_regret": 0.1199,
+      "top2_hv_regret": 0.0656,
+      "top1_recall_2sig": 0.155,
+      "top2_recall_2sig": 0.3175,
+      "auroc": 0.4988,
+      "brier": 0.337,
+      "ece_5bin": 0.3492,
+      "false_reject_rate": 0.5057
+    },
+    "gbt-telemetry-ast": {
+      "n": 32,
+      "n_pools": 4,
+      "within_pool_rho": -0.2871,
+      "top1_hv_regret": 0.17436,
+      "top2_hv_regret": 0.1231,
+      "top1_recall_2sig": 0.25,
+      "top2_recall_2sig": 0.25,
+      "auroc": 0.5971,
+      "brier": 0.256,
+      "ece_5bin": 0.3433,
+      "false_reject_rate": 0.2273
+    },
+    "code-tfidf-ridge": {
+      "n": 32,
+      "n_pools": 4,
+      "within_pool_rho": -0.0627,
+      "top1_hv_regret": 0.09062,
+      "top2_hv_regret": 0.04198,
+      "top1_recall_2sig": 0.0,
+      "top2_recall_2sig": 0.25,
+      "auroc": 0.7057,
+      "brier": 0.1637,
+      "ece_5bin": 0.115,
+      "false_reject_rate": 0.0909
+    },
+    "infrawm-4b-critic": {
+      "n": 32,
+      "n_pools": 4,
+      "within_pool_rho": -0.131,
+      "top1_hv_regret": 0.18281,
+      "top2_hv_regret": 0.14872,
+      "top1_recall_2sig": 0.0,
+      "top2_recall_2sig": 0.25,
+      "auroc": 0.6229,
+      "brier": 0.1747,
+      "ece_5bin": 0.131,
+      "false_reject_rate": 0.0
+    }
+  },
+  "ood_sglang": {
+    "random-baseline": {
+      "n": 48,
+      "n_pools": 6,
+      "within_pool_rho": 0.002,
+      "top1_hv_regret": 0.1602,
+      "top2_hv_regret": 0.1025,
+      "top1_recall_2sig": 0.1242,
+      "top2_recall_2sig": 0.2683,
+      "auroc": 0.5033,
+      "brier": 0.3329,
+      "ece_5bin": 0.3242,
+      "false_reject_rate": 0.4958
+    },
+    "gbt-telemetry-ast": {
+      "n": 48,
+      "n_pools": 6,
+      "within_pool_rho": -0.313,
+      "top1_hv_regret": 0.21219,
+      "top2_hv_regret": 0.15833,
+      "top1_recall_2sig": 0.0,
+      "top2_recall_2sig": 0.3333,
+      "auroc": 0.6481,
+      "brier": 0.1637,
+      "ece_5bin": 0.2171,
+      "false_reject_rate": 0.1333
+    },
+    "code-tfidf-ridge": {
+      "n": 48,
+      "n_pools": 6,
+      "within_pool_rho": -0.225,
+      "top1_hv_regret": 0.12387,
+      "top2_hv_regret": 0.08296,
+      "top1_recall_2sig": 0.0,
+      "top2_recall_2sig": 0.3333,
+      "auroc": 0.7778,
+      "brier": 0.1479,
+      "ece_5bin": 0.125,
+      "false_reject_rate": 0.0333
+    },
+    "infrawm-4b-critic": {
+      "n": 48,
+      "n_pools": 6,
+      "within_pool_rho": -0.4246,
+      "top1_hv_regret": 0.25154,
+      "top2_hv_regret": 0.24866,
+      "top1_recall_2sig": 0.0,
+      "top2_recall_2sig": 0.0,
+      "auroc": 0.5,
+      "brier": 0.1929,
+      "ece_5bin": 0.1105,
+      "false_reject_rate": 0.0
+    }
+  }
+}
